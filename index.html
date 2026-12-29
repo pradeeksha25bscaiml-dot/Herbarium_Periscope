@@ -13,22 +13,48 @@
     <!-- Intro / Title Overlay -->
     <div id="introOverlay" class="overlay">
       <div class="intro-card">
-        <div class="emblem">✿</div>
-        <h1>Herbarium Periscope</h1>
-        <p class="subtitle">Royal Glasshouse Optical Specimen Simulator</p>
-        <p class="intro-desc">
-          Sweep the brass periscope through the sunlit conservatory, dial in the optical focus ring,
-          and press rare botanical specimens into your field journal.
-        </p>
-        <div class="controls-legend">
-          <span><strong>Mouse / WASD</strong> Pan</span>
-          <span><strong>Scroll / Z, X</strong> Zoom</span>
-          <span><strong>Q, E / Slider</strong> Focus</span>
-          <span><strong>Click / Space</strong> Press</span>
-          <span><strong>L</strong> Lamp</span>
-          <span><strong>J</strong> Journal</span>
+        <span class="corner tl" aria-hidden="true"></span>
+        <span class="corner tr" aria-hidden="true"></span>
+        <span class="corner bl" aria-hidden="true"></span>
+        <span class="corner br" aria-hidden="true"></span>
+
+        <div class="crest-wrap" aria-hidden="true">
+          <svg class="crest-svg" viewBox="0 0 80 80" width="72" height="72">
+            <circle cx="40" cy="40" r="36" fill="none" stroke="#c9a255" stroke-width="2" />
+            <circle cx="40" cy="40" r="30" fill="rgba(18, 34, 27, 0.9)" stroke="#e6c677" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="40" y1="6" x2="40" y2="16" stroke="#e6c677" stroke-width="1.5" />
+            <line x1="40" y1="64" x2="40" y2="74" stroke="#e6c677" stroke-width="1.5" />
+            <line x1="6" y1="40" x2="16" y2="40" stroke="#e6c677" stroke-width="1.5" />
+            <line x1="64" y1="40" x2="74" y2="40" stroke="#e6c677" stroke-width="1.5" />
+            <path d="M40 56 C40 42 26 36 26 24 C36 24 44 30 40 56 Z" fill="#63b57f" opacity="0.92" />
+            <path d="M40 56 C40 40 54 34 54 22 C44 22 36 30 40 56 Z" fill="#e6c677" opacity="0.92" />
+            <line x1="40" y1="58" x2="40" y2="29" stroke="#182a22" stroke-width="1.4" />
+          </svg>
         </div>
-        <button id="startBtn" class="btn-brass">Begin Observation</button>
+
+        <p class="eyebrow">Royal Glasshouse Optical Simulator</p>
+        <h1>Herbarium Periscope</h1>
+        <p class="intro-desc">
+          Peer through the antique brass periscope, tune the focus ring to bring delicate flora into view,
+          and press all 10 conservatory specimens into your field journal.
+        </p>
+
+        <button id="startBtn" class="btn-brass btn-play">
+          <span class="play-icon" aria-hidden="true">▶</span> Play
+        </button>
+
+        <div class="instructions-panel">
+          <div class="instructions-heading">How to Play</div>
+          <ol class="steps-list">
+            <li><span class="step-num">1</span> Sweep the conservatory with <kbd>Mouse</kbd> or <kbd>WASD</kbd></li>
+            <li><span class="step-num">2</span> Zoom with <kbd>Scroll</kbd> / <kbd>Z</kbd><kbd>X</kbd> &amp; sharpen focus with <kbd>Q</kbd><kbd>E</kbd></li>
+            <li><span class="step-num">3</span> When the reticle locks green, <kbd>Click</kbd> or press <kbd>Space</kbd></li>
+          </ol>
+          <div class="controls-legend">
+            <span><kbd>L</kbd> Cycle Lamp</span>
+            <span><kbd>J</kbd> Field Journal</span>
+          </div>
+        </div>
       </div>
     </div>
 
