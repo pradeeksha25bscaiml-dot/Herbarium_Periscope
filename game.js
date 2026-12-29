@@ -106,11 +106,11 @@
   ];
   const identifiedCorridors = new Set();
 
-  // Patrolling clockwork conservatory sentries along predefined waypoint paths
+  // Level 1: simple corridors, slow sentries, easy periscope controls
   const SENTRIES = [
     {
       name: 'Archway Warden',
-      speed: 78,
+      speed: 44,
       wpIndex: 0,
       x: 420,
       y: 620,
@@ -124,7 +124,7 @@
     },
     {
       name: 'Orchid Sentinel',
-      speed: 92,
+      speed: 48,
       wpIndex: 1,
       x: 1380,
       y: 590,
@@ -138,7 +138,7 @@
     },
     {
       name: 'Terrace Automaton',
-      speed: 68,
+      speed: 38,
       wpIndex: 0,
       x: 720,
       y: 1120,
@@ -1311,8 +1311,8 @@
       else payload.beamTrim *= Math.exp(-3.2 * dt);
     }
 
-    // Tilting beam balance physics for the fragile crystal payload
-    const inertiaTilt = Math.max(-0.36, Math.min(0.36, (cam.targetX - cam.x) * 0.0028));
+    // Tilting beam balance physics (Level 1 gentle inertia)
+    const inertiaTilt = Math.max(-0.28, Math.min(0.28, (cam.targetX - cam.x) * 0.002));
     const targetTilt = Math.max(-0.5, Math.min(0.5, inertiaTilt + payload.beamTrim));
     payload.beamAngle += (targetTilt - payload.beamAngle) * Math.min(1, dt * 8);
     payload.beamVel += Math.sin(payload.beamAngle) * 260 * dt;
