@@ -98,6 +98,14 @@
     }
   ];
 
+  // Glasshouse safe corridors to identify through the periscope
+  const CORRIDORS = [
+    { id: 'east-path', label: 'East Conservatory Walk', x: 640, y: 740, safe: true, depth: 50 },
+    { id: 'center-path', label: 'Central Archway', x: 1220, y: 720, safe: false, depth: 45 },
+    { id: 'west-path', label: 'West Orchid Passage', x: 1780, y: 740, safe: true, depth: 55 }
+  ];
+  const identifiedCorridors = new Set();
+
   // Game state
   let started = false;
   let audioEnabled = true;
@@ -588,7 +596,18 @@
       playShutterSound(false);
       showToast('Out of Focus', `Adjust Focus toward ${activeSpecimen.depth}% and Zoom in slightly`);
     } else {
-      playShutterSound(false);
+      const hitCorridor = CORRIDORS.find((c) => c.safe && Math.hypot(c.x - cam.x, c.y - cam.y) < 110);
+      if (hitCorridor) {
+        const isNewCor = !identifiedCorridors.has(hitCorridor.id);
+        identifiedCorridors.add(hitCorridor.id);
+        playShutterSound(isNewCor);
+        showToast(
+          isNewCor ? 'Safe Corridor Identified!' : 'Safe Corridor Verified',
+          `${hitCorridor.label} (${identifiedCorridors.size} / ${CORRIDORS.filter((c) => c.safe).length})`
+        );
+      } else {
+        playShutterSound(false);
+      }
     }
   }
 
@@ -886,6 +905,59 @@
       ctx.scale(f.scale, f.scale);
       ctx.globalAlpha = f.alpha;
       drawSpecimenArt(ctx, 'fern', 0);
+      ctx.restore();
+    });
+
+    // Safe & blocked glasshouse corridors (identifiable via periscope)
+    CORRIDORS.forEach((cor) => {
+      const depthDiff = Math.abs(cam.focus - cor.depth);
+      const sharp = Math.max(0, 1 - depthDiff / 40);
+      const isFound = identifiedCorridors.has(cor.id);
+      ctx.save();
+      ctx.translate(cor.x, cor.y);
+
+      // Arched corridor walkway frame
+      const tint = cor.safe
+        ? `rgba(87, 196, 140, ${0.14 + sharp * 0.14 + (isFound ? 0.1 : 0)})`
+        : `rgba(217, 107, 82, ${0.12 + sharp * 0.12})`;
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.moveTo(-58, 170);
+      ctx.lineTo(-58, -40);
+      ctx.arc(0, -40, 58, Math.PI, 0, false);
+      ctx.lineTo(58, 170);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = cor.safe ? 'rgba(87, 196, 140, 0.55)' : 'rgba(217, 107, 82, 0.5)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash(cor.safe ? [] : [8, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Lantern / status beacon
+      const pulse = 0.65 + 0.35 * Math.sin(time * 3 + cor.x);
+      ctx.fillStyle = cor.safe
+        ? `rgba(110, 232, 168, ${0.5 + 0.4 * pulse})`
+        : `rgba(235, 130, 100, ${0.45 + 0.3 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, -56, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label visible when roughly focused
+      if (sharp > 0.35) {
+        ctx.globalAlpha = sharp;
+        ctx.fillStyle = 'rgba(12, 22, 18, 0.8)';
+        ctx.beginPath();
+        ctx.roundRect(-70, -18, 140, 24, 12);
+        ctx.fill();
+        ctx.fillStyle = cor.safe ? '#7be3ac' : '#f29e88';
+        ctx.font = 'bold 11px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cor.safe ? (isFound ? '✓ Safe Corridor' : 'Safe Corridor?') : 'Blocked Passage', 0, -6);
+      }
+
       ctx.restore();
     });
   }
