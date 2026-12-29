@@ -182,7 +182,10 @@
     y: WORLD_H / 2,
     r: 14,
     hits: 0,
-    invuln: 0
+    invuln: 0,
+    beamAngle: 0,
+    beamOffset: 0,
+    beamVel: 0
   };
   let activeSpecimen = null;
   let activeSharpness = 0;
@@ -1275,6 +1278,24 @@
     payload.y += (cam.y - payload.y) * Math.min(1, dt * 10);
     if (payload.invuln > 0) payload.invuln = Math.max(0, payload.invuln - dt);
 
+    // Tilting beam balance physics for the fragile crystal payload
+    const targetTilt = Math.max(-0.42, Math.min(0.42, (cam.targetX - cam.x) * 0.0028));
+    payload.beamAngle += (targetTilt - payload.beamAngle) * Math.min(1, dt * 7);
+    payload.beamVel += Math.sin(payload.beamAngle) * 260 * dt;
+    payload.beamVel *= Math.exp(-3.4 * dt);
+    payload.beamOffset += payload.beamVel * dt;
+    if (Math.abs(payload.beamOffset) > 54 && started && journalDrawer.classList.contains('hidden')) {
+      payload.beamOffset = 0;
+      payload.beamVel = 0;
+      if (payload.invuln <= 0) {
+        payload.hits += 1;
+        payload.invuln = 1.4;
+        dangerFlashAlpha = 0.35;
+        playShutterSound(false);
+        showToast('Crystal Slipped!', 'Rotate gently to keep it balanced on the beam');
+      }
+    }
+
     // Collision detection between crystal payload and dangerous obstacles
     if (started && journalDrawer.classList.contains('hidden') && payload.invuln <= 0) {
       let hazardName = null;
@@ -1448,12 +1469,37 @@
       ctx.restore();
     });
 
-    // Draw crystal payload inside the world at reticle position
+    // Draw fragile crystal payload balanced on a tilting brass beam
     ctx.save();
-    ctx.translate(payload.x, payload.y + Math.sin(time * 3.5) * 2.5);
-    const shieldAlpha = payload.invuln > 0 ? 0.45 + 0.3 * Math.sin(time * 22) : 0.92;
+    ctx.translate(payload.x, payload.y + 34);
+    ctx.rotate(payload.beamAngle);
+    // Brass balance beam
+    ctx.fillStyle = '#8f6b2e';
+    ctx.strokeStyle = '#e6c677';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-62, -4, 124, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Edge stoppers
+    ctx.fillStyle = '#c9a255';
+    ctx.fillRect(-62, -10, 4, 12);
+    ctx.fillRect(58, -10, 4, 12);
+    // Pivot fulcrum
+    ctx.fillStyle = '#5c441c';
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(-8, 16);
+    ctx.lineTo(8, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sliding fragile crystal
+    const nearEdge = Math.abs(payload.beamOffset) > 36;
+    const shieldAlpha = payload.invuln > 0 ? 0.45 + 0.3 * Math.sin(time * 22) : 0.94;
+    ctx.translate(payload.beamOffset, -16);
     ctx.globalAlpha = shieldAlpha;
-    ctx.fillStyle = payload.invuln > 0 ? '#f08a73' : '#9ee8ff';
+    ctx.fillStyle = payload.invuln > 0 || nearEdge ? '#f08a73' : '#9ee8ff';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
