@@ -131,6 +131,9 @@
   let isDragging = false;
   let dragLastX = 0;
   let dragLastY = 0;
+  let mouseX = window.innerWidth / 2;
+  let mouseY = window.innerHeight / 2;
+  let mouseActive = false;
 
   // Ambient particles (pollen, dust, seeds)
   const motes = Array.from({ length: 75 }, () => ({
@@ -642,6 +645,9 @@
   });
 
   window.addEventListener('pointermove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    mouseActive = true;
     if (!isDragging || !started) return;
     const dx = e.clientX - dragLastX;
     const dy = e.clientY - dragLastY;
@@ -649,6 +655,10 @@
     dragLastY = e.clientY;
     cam.targetX -= dx / cam.zoom;
     cam.targetY -= dy / cam.zoom;
+  });
+
+  window.addEventListener('pointerleave', () => {
+    mouseActive = false;
   });
 
   window.addEventListener('pointerup', (e) => {
@@ -1050,6 +1060,23 @@
       if (keys.has('e')) {
         cam.targetFocus = Math.min(100, cam.targetFocus + 48 * dt);
         focusSlider.value = String(Math.round(cam.targetFocus));
+      }
+
+      // Smooth edge-of-lens mouse steering to rotate/adjust periscope direction
+      if (mouseActive && !isDragging) {
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        const dx = mouseX - cx;
+        const dy = mouseY - cy;
+        const dist = Math.hypot(dx, dy);
+        const radius = Math.min(window.innerWidth, window.innerHeight) * 0.44;
+        const deadzone = radius * 0.38;
+        if (dist > deadzone && dist < radius * 1.15) {
+          const strength = Math.min(1, (dist - deadzone) / (radius * 0.62));
+          const steerSpeed = (300 / cam.zoom) * strength;
+          cam.targetX += (dx / dist) * steerSpeed * dt;
+          cam.targetY += (dy / dist) * steerSpeed * dt;
+        }
       }
     }
 
