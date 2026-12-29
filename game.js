@@ -1367,26 +1367,30 @@
     if (payload.invuln > 0) payload.invuln = Math.max(0, payload.invuln - dt);
 
     // Active beam rotation controls ([ / ] to counter-tilt and balance the crystal)
+    const isL2 = currentLevel === 2;
     if (started && journalDrawer.classList.contains('hidden')) {
-      if (keys.has('[')) payload.beamTrim = Math.max(-0.48, payload.beamTrim - 1.35 * dt);
-      else if (keys.has(']')) payload.beamTrim = Math.min(0.48, payload.beamTrim + 1.35 * dt);
-      else payload.beamTrim *= Math.exp(-3.2 * dt);
+      const trimRate = isL2 ? 1.65 : 1.35;
+      if (keys.has('[')) payload.beamTrim = Math.max(-0.52, payload.beamTrim - trimRate * dt);
+      else if (keys.has(']')) payload.beamTrim = Math.min(0.52, payload.beamTrim + trimRate * dt);
+      else payload.beamTrim *= Math.exp((isL2 ? -2.4 : -3.2) * dt);
     }
 
-    // Tilting beam balance physics (Level 1 gentle inertia)
-    const inertiaTilt = Math.max(-0.28, Math.min(0.28, (cam.targetX - cam.x) * 0.002));
-    const targetTilt = Math.max(-0.5, Math.min(0.5, inertiaTilt + payload.beamTrim));
-    payload.beamAngle += (targetTilt - payload.beamAngle) * Math.min(1, dt * 8);
-    payload.beamVel += Math.sin(payload.beamAngle) * 260 * dt;
-    payload.beamVel *= Math.exp(-3.4 * dt);
+    // Tilting beam balance physics (tighter & more precise in Level 2)
+    const maxInertia = isL2 ? 0.42 : 0.28;
+    const inertiaTilt = Math.max(-maxInertia, Math.min(maxInertia, (cam.targetX - cam.x) * (isL2 ? 0.003 : 0.002)));
+    const targetTilt = Math.max(-0.54, Math.min(0.54, inertiaTilt + payload.beamTrim));
+    payload.beamAngle += (targetTilt - payload.beamAngle) * Math.min(1, dt * (isL2 ? 9.5 : 8));
+    payload.beamVel += Math.sin(payload.beamAngle) * (isL2 ? 320 : 260) * dt;
+    payload.beamVel *= Math.exp((isL2 ? -2.6 : -3.4) * dt);
     payload.beamOffset += payload.beamVel * dt;
-    if (Math.abs(payload.beamOffset) > 54 && started && journalDrawer.classList.contains('hidden')) {
+    const slipLimit = isL2 ? 48 : 54;
+    if (Math.abs(payload.beamOffset) > slipLimit && started && journalDrawer.classList.contains('hidden')) {
       payload.beamOffset = 0;
       payload.beamVel = 0;
       payload.beamTrim = 0;
       if (payload.invuln <= 0) {
         payload.hits += 1;
-        payload.invuln = 1.4;
+        payload.invuln = isL2 ? 1.0 : 1.4;
         dangerFlashAlpha = 0.35;
         playShutterSound(false);
         showToast('Crystal Slipped!', 'Use [ and ] to counter-tilt the beam');
