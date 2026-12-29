@@ -296,6 +296,24 @@
     glow: Math.random() < 0.35
   }));
 
+  // Burst particle effects (sparkles & petals on capture / delivery)
+  const bursts = [];
+  function spawnBurst(x, y, color = '#e6c677', count = 18) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 45 + Math.random() * 95;
+      bursts.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 2.5 + Math.random() * 3.5,
+        life: 0.75 + Math.random() * 0.45,
+        maxLife: 1.1,
+        color
+      });
+    }
+  }
+
   // Drifting spore contamination clouds (periodically affect visibility & focus)
   let sporeIntensity = 0;
   const spores = Array.from({ length: 22 }, () => ({
@@ -738,6 +756,7 @@
       saveCatalog();
       updateCatalogUI();
       playShutterSound(isNew);
+      spawnBurst(activeSpecimen.x, activeSpecimen.y, isNew ? '#7be3ac' : '#e6c677', isNew ? 22 : 12);
       if (isNew) {
         showToast(`Pressed: ${activeSpecimen.common}!`, `${activeSpecimen.latin} saved to Field Journal`);
       } else {
@@ -1034,12 +1053,31 @@
       ctx.restore();
     }
 
-    // Wooden potting shelves & mossy stone ledge
+    // Detailed wooden potting platforms & mossy stone ledge with brass brackets
     [540, 990, 1280].forEach((sy, idx) => {
-      ctx.fillStyle = idx === 2 ? 'rgba(66, 78, 68, 0.55)' : 'rgba(72, 51, 32, 0.52)';
-      ctx.fillRect(0, sy, WORLD_W, 24);
-      ctx.fillStyle = idx === 2 ? 'rgba(145, 190, 140, 0.22)' : 'rgba(205, 165, 110, 0.2)';
+      const isStone = idx === 2;
+      const platGrad = ctx.createLinearGradient(0, sy, 0, sy + 28);
+      if (isStone) {
+        platGrad.addColorStop(0, 'rgba(92, 110, 94, 0.72)');
+        platGrad.addColorStop(1, 'rgba(42, 54, 44, 0.78)');
+      } else {
+        platGrad.addColorStop(0, 'rgba(112, 78, 46, 0.72)');
+        platGrad.addColorStop(1, 'rgba(54, 36, 20, 0.78)');
+      }
+      ctx.fillStyle = platGrad;
+      ctx.fillRect(0, sy, WORLD_W, 26);
+
+      // Top highlight lip
+      ctx.fillStyle = isStone ? 'rgba(170, 215, 160, 0.35)' : 'rgba(225, 185, 125, 0.32)';
       ctx.fillRect(0, sy, WORLD_W, 3);
+
+      // Subtle brass support brackets every 340px
+      for (let bx = 140; bx < WORLD_W - 100; bx += 340) {
+        const px = bx + idx * 90;
+        ctx.fillStyle = 'rgba(201, 162, 85, 0.32)';
+        ctx.fillRect(px - 22, sy + 26, 6, 16);
+        ctx.fillRect(px + 16, sy + 26, 6, 16);
+      }
 
       // Decorative terracotta pots along the shelves
       for (let px = 140; px < WORLD_W - 100; px += 340) {
@@ -1399,6 +1437,17 @@
       if (m.y > WORLD_H) m.y -= WORLD_H;
     });
 
+    // Update burst sparkle & petal particles
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const p = bursts[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.exp(-2.8 * dt);
+      p.vy *= Math.exp(-2.8 * dt);
+      p.life -= dt;
+      if (p.life <= 0) bursts.splice(i, 1);
+    }
+
     // Update patrolling sentries along predefined waypoint paths
     SENTRIES.forEach((s) => {
       const target = s.waypoints[s.wpIndex];
@@ -1726,6 +1775,17 @@
         ctx.fill();
       });
     }
+
+    // Draw burst sparkles & petals
+    bursts.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
 
     // Draw ambient pollen motes
     const isMoon = LAMPS[lampIndex].id === 'moon';
