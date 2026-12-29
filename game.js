@@ -111,6 +111,8 @@
     y: WORLD_H / 2,
     targetX: WORLD_W / 2,
     targetY: WORLD_H / 2,
+    vx: 0,
+    vy: 0,
     zoom: 1.2,
     targetZoom: 1.2,
     focus: 50,
@@ -1038,13 +1040,21 @@
     lastTime = now;
     const time = now * 0.001;
 
-    // Keyboard panning / zoom / focus
+    // Keyboard panning / zoom / focus with smooth rotational inertia
     if (started && journalDrawer.classList.contains('hidden')) {
-      const panSpeed = 420 / cam.zoom;
-      if (keys.has('w') || keys.has('arrowup')) cam.targetY -= panSpeed * dt;
-      if (keys.has('s') || keys.has('arrowdown')) cam.targetY += panSpeed * dt;
-      if (keys.has('a') || keys.has('arrowleft')) cam.targetX -= panSpeed * dt;
-      if (keys.has('d') || keys.has('arrowright')) cam.targetX += panSpeed * dt;
+      const maxSpeed = 460 / cam.zoom;
+      let inputX = 0;
+      let inputY = 0;
+      if (keys.has('w') || keys.has('arrowup')) inputY -= 1;
+      if (keys.has('s') || keys.has('arrowdown')) inputY += 1;
+      if (keys.has('a') || keys.has('arrowleft')) inputX -= 1;
+      if (keys.has('d') || keys.has('arrowright')) inputX += 1;
+
+      const accel = 1 - Math.exp(-9 * dt);
+      cam.vx += (inputX * maxSpeed - cam.vx) * accel;
+      cam.vy += (inputY * maxSpeed - cam.vy) * accel;
+      if (Math.abs(cam.vx) > 0.5) cam.targetX += cam.vx * dt;
+      if (Math.abs(cam.vy) > 0.5) cam.targetY += cam.vy * dt;
       if (keys.has('z')) {
         cam.targetZoom = Math.min(3, cam.targetZoom + 1.1 * dt);
         zoomSlider.value = cam.targetZoom.toFixed(2);
