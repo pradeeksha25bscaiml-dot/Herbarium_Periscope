@@ -214,6 +214,17 @@
     glow: Math.random() < 0.35
   }));
 
+  // Drifting spore contamination clouds (periodically affect visibility & focus)
+  let sporeIntensity = 0;
+  const spores = Array.from({ length: 22 }, () => ({
+    x: Math.random() * WORLD_W,
+    y: Math.random() * WORLD_H,
+    r: 45 + Math.random() * 75,
+    vx: 16 + Math.random() * 18,
+    vy: -6 + Math.random() * 12,
+    phase: Math.random() * Math.PI * 2
+  }));
+
   // Butterfly
   const butterfly = {
     x: 1100, y: 650, vx: 38, vy: 12, wing: 0, angle: 0, turnTimer: 0
@@ -1234,6 +1245,20 @@
     zoomValEl.textContent = `${cam.zoom.toFixed(1)}×`;
     focusValEl.textContent = `${Math.round(cam.focus)}%`;
 
+    // Drifting spore contamination wave (periodic visibility & gentle focus drift)
+    sporeIntensity = Math.max(0, Math.sin(time * 0.28 - 0.8) * 0.85 + 0.15);
+    spores.forEach((sp) => {
+      sp.x += (sp.vx + Math.sin(time * 0.6 + sp.phase) * 10) * dt;
+      sp.y += (sp.vy + Math.cos(time * 0.5 + sp.phase) * 8) * dt;
+      if (sp.x > WORLD_W + sp.r) sp.x = -sp.r;
+      if (sp.y < -sp.r) sp.y = WORLD_H + sp.r;
+      if (sp.y > WORLD_H + sp.r) sp.y = -sp.r;
+    });
+    if (sporeIntensity > 0.65 && started && journalDrawer.classList.contains('hidden')) {
+      cam.targetFocus = Math.max(0, Math.min(100, cam.targetFocus + Math.sin(time * 1.9) * 6 * dt));
+      focusSlider.value = String(Math.round(cam.targetFocus));
+    }
+
     // Ambient motes
     motes.forEach((m) => {
       m.x += (m.vx + Math.sin(time + m.phase) * 8) * dt;
@@ -1534,6 +1559,19 @@
     ctx.fill();
     ctx.restore();
 
+    // Draw drifting spore contamination clouds
+    if (sporeIntensity > 0.12) {
+      spores.forEach((sp) => {
+        const g = ctx.createRadialGradient(sp.x, sp.y, sp.r * 0.1, sp.x, sp.y, sp.r);
+        g.addColorStop(0, `rgba(168, 178, 92, ${0.18 * sporeIntensity})`);
+        g.addColorStop(1, 'rgba(168, 178, 92, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
     // Draw ambient pollen motes
     const isMoon = LAMPS[lampIndex].id === 'moon';
     motes.forEach((m) => {
@@ -1545,9 +1583,13 @@
 
     ctx.restore();
 
-    // Lighting tint
+    // Lighting tint + periodic spore haze veil
     ctx.fillStyle = LAMPS[lampIndex].overlay;
     ctx.fillRect(0, 0, w, h);
+    if (sporeIntensity > 0.35) {
+      ctx.fillStyle = `rgba(116, 128, 68, ${(sporeIntensity - 0.35) * 0.24})`;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Brass periscope aperture & reticle
     drawPeriscopeBezel(w, h);
