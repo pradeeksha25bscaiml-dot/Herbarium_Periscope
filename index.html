@@ -73,6 +73,7 @@
         <span id="targetName">Scanning Conservatory…</span>
       </div>
       <div class="hud-actions">
+        <button id="pauseBtn" class="hud-btn" title="Pause (P)">⏸ Pause</button>
         <button id="lampBtn" class="hud-btn" title="Cycle Lamp (L)">☀ Sunlight</button>
         <button id="audioBtn" class="hud-btn" title="Toggle Sound">🔊 Sound</button>
         <button id="journalBtn" class="hud-btn btn-accent" title="Open Field Journal (J)">
@@ -103,6 +104,20 @@
       <div>
         <div id="toastTitle" class="toast-title">Specimen Pressed!</div>
         <div id="toastSub" class="toast-sub">Ginkgo biloba added to journal</div>
+      </div>
+    </div>
+
+    <!-- State Overlay: Pause / Win / Lose -->
+    <div id="stateOverlay" class="overlay hidden">
+      <div class="intro-card" style="max-width:400px;">
+        <div id="stateEmblem" class="emblem">⏸</div>
+        <h2 id="stateTitle" style="font-family:var(--font-serif);font-size:1.9rem;color:var(--parchment);margin-bottom:8px;">Paused</h2>
+        <p id="stateMessage" class="intro-desc" style="margin-bottom:22px;">Observation paused.</p>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <button id="resumeBtn" class="btn-brass">Resume</button>
+          <button id="nextLevelBtn" class="btn-brass hidden">Next Level</button>
+          <button id="restartLevelBtn" class="hud-btn" style="padding:12px 24px;font-size:0.95rem;">Restart</button>
+        </div>
       </div>
     </div>
 

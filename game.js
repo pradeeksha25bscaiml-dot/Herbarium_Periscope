@@ -23,6 +23,14 @@
   const levelBtn = document.getElementById('levelBtn');
   const stabilityValEl = document.getElementById('stabilityVal');
   const sporeValEl = document.getElementById('sporeVal');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const stateOverlay = document.getElementById('stateOverlay');
+  const stateEmblem = document.getElementById('stateEmblem');
+  const stateTitle = document.getElementById('stateTitle');
+  const stateMessage = document.getElementById('stateMessage');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
+  const restartLevelBtn = document.getElementById('restartLevelBtn');
   const lampBtn = document.getElementById('lampBtn');
   const audioBtn = document.getElementById('audioBtn');
   const journalBtn = document.getElementById('journalBtn');
@@ -155,6 +163,24 @@
 
   let currentLevel = 1;
   let level1Complete = false;
+  let gameState = 'playing'; // 'playing' | 'paused' | 'won' | 'lost'
+  const MAX_HITS = 3;
+
+  function showStateOverlay(mode, title, message, emblem) {
+    gameState = mode;
+    if (!stateOverlay) return;
+    stateEmblem.textContent = emblem;
+    stateTitle.textContent = title;
+    stateMessage.textContent = message;
+    resumeBtn.classList.toggle('hidden', mode !== 'paused');
+    nextLevelBtn.classList.toggle('hidden', !(mode === 'won' && currentLevel === 1));
+    stateOverlay.classList.remove('hidden');
+  }
+
+  function hideStateOverlay() {
+    gameState = 'playing';
+    if (stateOverlay) stateOverlay.classList.add('hidden');
+  }
 
   const LEVEL_CONFIGS = {
     1: {
@@ -196,6 +222,12 @@
     cfg.sentries.forEach((s) => SENTRIES.push({ ...s, waypoints: s.waypoints.map((p) => ({ ...p })) }));
     identifiedCorridors.clear();
     level1Complete = false;
+    payload.hits = 0;
+    payload.invuln = 0;
+    payload.beamOffset = 0;
+    payload.beamVel = 0;
+    payload.beamTrim = 0;
+    hideStateOverlay();
     if (levelBtn) levelBtn.textContent = cfg.label;
     showToast(`Level ${lvl} Loaded`, lvl === 2 ? 'Split lanes, 3 targets & faster sentries!' : 'Simple corridors & slow sentries');
   }
@@ -754,6 +786,16 @@
 
   captureBtn.addEventListener('click', attemptCapture);
 
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => {
+      if (gameState === 'paused') hideStateOverlay();
+      else if (gameState === 'playing') showStateOverlay('paused', 'Paused', 'Periscope optics standing by.', '⏸');
+    });
+  }
+  if (resumeBtn) resumeBtn.addEventListener('click', hideStateOverlay);
+  if (restartLevelBtn) restartLevelBtn.addEventListener('click', () => applyLevel(currentLevel));
+  if (nextLevelBtn) nextLevelBtn.addEventListener('click', () => applyLevel(2));
+
   if (levelBtn) {
     levelBtn.addEventListener('click', () => {
       applyLevel(currentLevel === 1 ? 2 : 1);
@@ -836,6 +878,11 @@
       return;
     }
     if (!started) return;
+    if (k === 'p') {
+      if (gameState === 'paused') hideStateOverlay();
+      else if (gameState === 'playing') showStateOverlay('paused', 'Paused', 'Periscope optics standing by.', '⏸');
+      return;
+    }
     if (k === 'j') {
       journalDrawer.classList.toggle('hidden');
       return;
@@ -1459,19 +1506,27 @@
         payload.invuln = 1.6;
         dangerFlashAlpha = 0.42;
         playShutterSound(false);
-        showToast('Crystal Collision!', `Avoided ${hazardName} · Hits: ${payload.hits}`);
+        showToast('Crystal Collision!', `Avoided ${hazardName} · Hits: ${payload.hits}/${MAX_HITS}`);
+        if (payload.hits >= MAX_HITS && gameState === 'playing') {
+          showStateOverlay('lost', 'Crystal Shattered', `Hit by ${hazardName}. Try again to keep it intact!`, '✦');
+        }
       }
     }
 
     // Automatic check: crystal transported into an identified safe corridor
-    if (!level1Complete && started && Math.abs(payload.beamOffset) < 42) {
+    if (!level1Complete && started && gameState === 'playing' && Math.abs(payload.beamOffset) < 42) {
       const delivered = CORRIDORS.find(
         (c) => c.safe && identifiedCorridors.has(c.id) && Math.hypot(payload.x - c.x, payload.y - c.y) < 90
       );
       if (delivered) {
         level1Complete = true;
         playShutterSound(true);
-        showToast('Level 1 Complete!', `Crystal safely transported through ${delivered.label}`);
+        showStateOverlay(
+          'won',
+          `Level ${currentLevel} Complete!`,
+          `Crystal delivered safely through ${delivered.label}.`,
+          '✿'
+        );
       }
     }
 
