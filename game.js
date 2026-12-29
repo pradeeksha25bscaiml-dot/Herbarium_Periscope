@@ -1475,20 +1475,27 @@
       if (p.life <= 0) bursts.splice(i, 1);
     }
 
-    // Update patrolling sentries along predefined waypoint paths
+    // Update patrolling sentries along predefined waypoint paths (reactive tracking)
     SENTRIES.forEach((s) => {
       const target = s.waypoints[s.wpIndex];
       const dx = target.x - s.x;
       const dy = target.y - s.y;
       const dist = Math.hypot(dx, dy);
+      const distToCrystal = Math.hypot(payload.x - s.x, payload.y - s.y);
+      const alertRange = currentLevel === 2 ? 230 : 165;
+      s.alert = distToCrystal < alertRange && started && gameState === 'playing';
+      const moveSpeed = s.alert && currentLevel === 2 ? s.speed * 1.25 : s.speed;
+
       if (dist < 6) {
         s.wpIndex = (s.wpIndex + 1) % s.waypoints.length;
       } else {
-        const vx = (dx / dist) * s.speed;
-        const vy = (dy / dist) * s.speed;
+        const vx = (dx / dist) * moveSpeed;
+        const vy = (dy / dist) * moveSpeed;
         s.x += vx * dt;
         s.y += vy * dt;
-        s.angle = Math.atan2(vy, vx);
+        s.angle = s.alert
+          ? Math.atan2(payload.y - s.y, payload.x - s.x)
+          : Math.atan2(vy, vx);
       }
     });
 
@@ -1787,10 +1794,10 @@
       ctx.fill();
       ctx.stroke();
 
-      // Glowing optic lens facing travel direction
+      // Glowing optic eye facing travel direction (brighter coral when alert!)
       const eyeX = Math.cos(s.angle) * 7;
       const eyeY = Math.sin(s.angle) * 7;
-      ctx.fillStyle = '#ffb85c';
+      ctx.fillStyle = s.alert ? '#ff6a4d' : '#ffb85c';
       ctx.beginPath();
       ctx.arc(eyeX, eyeY, 5, 0, Math.PI * 2);
       ctx.fill();
