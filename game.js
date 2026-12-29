@@ -118,6 +118,7 @@
   };
 
   let flashAlpha = 0;
+  let pressAnim = 0; // 0..1 pressed-flora glass plate clamp animation
   let lockProgress = 0;
   let activeSpecimen = null;
   let activeSharpness = 0;
@@ -565,6 +566,7 @@
   function attemptCapture() {
     if (!started || !journalDrawer.classList.contains('hidden')) return;
     flashAlpha = 0.55;
+    pressAnim = 1;
 
     if (activeSpecimen && activeLocked) {
       const isNew = !catalog.has(activeSpecimen.id);
@@ -924,6 +926,67 @@
       ctx.stroke();
     }
 
+    // Pressed-flora glass plate clamp animation (slides together on press)
+    if (pressAnim > 0.01) {
+      const closeAmount = Math.sin(pressAnim * Math.PI);
+      const halfGap = (1 - closeAmount * 0.88) * radius;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = `rgba(244, 238, 220, ${0.28 * closeAmount})`;
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius - halfGap);
+      ctx.fillRect(cx - radius, cy + halfGap, radius * 2, radius - halfGap);
+      ctx.strokeStyle = `rgba(230, 198, 119, ${0.75 * closeAmount})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - radius, cy - halfGap);
+      ctx.lineTo(cx + radius, cy - halfGap);
+      ctx.moveTo(cx - radius, cy + halfGap);
+      ctx.lineTo(cx + radius, cy + halfGap);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Left Zoom Vernier Arc Gauge
+    const zoomNorm = (cam.zoom - 1) / 2;
+    ctx.strokeStyle = 'rgba(201, 162, 85, 0.28)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 16, Math.PI * 0.72, Math.PI * 1.28);
+    ctx.stroke();
+    ctx.strokeStyle = '#e6c677';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 16, Math.PI * 1.28 - zoomNorm * (Math.PI * 0.56), Math.PI * 1.28);
+    ctx.stroke();
+
+    // Right Knurled Focus Ring Gauge
+    const focusNorm = cam.focus / 100;
+    ctx.strokeStyle = 'rgba(201, 162, 85, 0.28)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 16, -Math.PI * 0.28, Math.PI * 0.28);
+    ctx.stroke();
+    ctx.strokeStyle = activeLocked ? '#57c48c' : '#e6c677';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 16, Math.PI * 0.28 - focusNorm * (Math.PI * 0.56), Math.PI * 0.28);
+    ctx.stroke();
+
+    // Top Azimuth / Pan Degree Readout Pill
+    const azimuth = Math.round(((cam.x - 180) / (WORLD_W - 360)) * 360);
+    ctx.fillStyle = 'rgba(18, 30, 25, 0.85)';
+    ctx.strokeStyle = 'rgba(201, 162, 85, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 28, cy - radius - 26, 56, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e6c677';
+    ctx.font = 'bold 10px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${azimuth}°`, cx, cy - radius - 17);
+
     // Center reticle
     const retColor = activeLocked ? '#57c48c' : activeSpecimen ? '#e6c677' : 'rgba(230, 198, 119, 0.52)';
     ctx.strokeStyle = retColor;
@@ -1132,6 +1195,11 @@
       ctx.fillStyle = `rgba(252, 248, 232, ${flashAlpha})`;
       ctx.fillRect(0, 0, w, h);
       flashAlpha *= Math.exp(-9 * dt);
+    }
+
+    // Pressed-flora glass plate animation decay
+    if (pressAnim > 0) {
+      pressAnim = Math.max(0, pressAnim - dt * 2.1);
     }
 
     requestAnimationFrame(tick);
