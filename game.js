@@ -1271,8 +1271,9 @@
     ctx.arc(cx, cy, radius + 16, Math.PI * 0.28 - focusNorm * (Math.PI * 0.56), Math.PI * 0.28);
     ctx.stroke();
 
-    // Top Azimuth / Pan Degree Readout Pill
-    const azimuth = Math.round(((cam.x - 180) / (WORLD_W - 360)) * 360);
+    // Top Azimuth / Pan Degree Readout Pill (clean 0°–359° wrap)
+    const rawAzimuth = Math.round(((cam.x - 180) / (WORLD_W - 360)) * 360);
+    const azimuth = ((rawAzimuth % 360) + 360) % 360;
     ctx.fillStyle = 'rgba(18, 30, 25, 0.85)';
     ctx.strokeStyle = 'rgba(201, 162, 85, 0.65)';
     ctx.lineWidth = 1.2;
@@ -1579,9 +1580,9 @@
       }
     }
 
-    // Detect closest specimen to reticle
+    // Detect closest specimen to reticle (zoom-aware precision)
     let closest = null;
-    let closestDist = 92;
+    let closestDist = 96 / Math.max(0.85, cam.zoom * 0.72);
     SPECIMENS.forEach((sp) => {
       const d = Math.hypot(sp.x - cam.x, sp.y - cam.y);
       if (d < closestDist) {
@@ -1609,8 +1610,17 @@
       activeSharpness = 0;
       activeLocked = false;
       lockProgress += (0 - lockProgress) * Math.min(1, dt * 8);
-      targetStatusEl.className = 'status-dot';
-      targetNameEl.textContent = 'Scanning Conservatory…';
+      const nearSafeCorridor = CORRIDORS.find((c) => c.safe && Math.hypot(c.x - cam.x, c.y - cam.y) < 110);
+      if (nearSafeCorridor) {
+        const isVerified = identifiedCorridors.has(nearSafeCorridor.id);
+        targetStatusEl.className = `status-dot ${isVerified ? 'locked' : 'detected'}`;
+        targetNameEl.textContent = isVerified
+          ? `✓ ${nearSafeCorridor.label}`
+          : `${nearSafeCorridor.label} · Verify (Space)`;
+      } else {
+        targetStatusEl.className = 'status-dot';
+        targetNameEl.textContent = 'Scanning Conservatory…';
+      }
       captureBtn.classList.remove('ready');
     }
 
