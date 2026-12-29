@@ -1,0 +1,1032 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'herbarium_periscope_catalog_v1';
+
+  const canvas = document.getElementById('periscopeCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const introOverlay = document.getElementById('introOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const hudTop = document.getElementById('hudTop');
+  const hudBottom = document.getElementById('hudBottom');
+  const catalogCountEl = document.getElementById('catalogCount');
+  const journalBadgeEl = document.getElementById('journalBadge');
+  const targetStatusEl = document.getElementById('targetStatus');
+  const targetNameEl = document.getElementById('targetName');
+  const zoomSlider = document.getElementById('zoomSlider');
+  const zoomValEl = document.getElementById('zoomVal');
+  const focusSlider = document.getElementById('focusSlider');
+  const focusValEl = document.getElementById('focusVal');
+  const captureBtn = document.getElementById('captureBtn');
+  const lampBtn = document.getElementById('lampBtn');
+  const audioBtn = document.getElementById('audioBtn');
+  const journalBtn = document.getElementById('journalBtn');
+  const journalDrawer = document.getElementById('journalDrawer');
+  const closeJournalBtn = document.getElementById('closeJournalBtn');
+  const specimenGrid = document.getElementById('specimenGrid');
+  const journalProgressText = document.getElementById('journalProgressText');
+  const journalProgressBar = document.getElementById('journalProgressBar');
+  const resetBtn = document.getElementById('resetBtn');
+  const toastEl = document.getElementById('toast');
+  const toastTitleEl = document.getElementById('toastTitle');
+  const toastSubEl = document.getElementById('toastSub');
+
+  // World dimensions
+  const WORLD_W = 2400;
+  const WORLD_H = 1500;
+
+  // Lighting modes
+  const LAMPS = [
+    { name: '☀ Sunlight', id: 'sun', overlay: 'rgba(255, 240, 195, 0.06)', bgTop: '#244032', bgBot: '#13241c' },
+    { name: '🕯 Amber', id: 'amber', overlay: 'rgba(255, 180, 95, 0.14)', bgTop: '#2f291c', bgBot: '#16140f' },
+    { name: '☾ Moonlit', id: 'moon', overlay: 'rgba(95, 145, 210, 0.18)', bgTop: '#162536', bgBot: '#0b131d' }
+  ];
+
+  // Botanical specimen database
+  const SPECIMENS = [
+    {
+      id: 'ginkgo', common: 'Ginkgo Leaf', latin: 'Ginkgo biloba', family: 'Ginkgoaceae',
+      rarity: 'Uncommon', x: 460, y: 460, depth: 24, scale: 1.15,
+      note: 'A living fossil whose fan-shaped leaves turn luminous gold in autumn.'
+    },
+    {
+      id: 'fern', common: 'Maidenhair Fern', latin: 'Adiantum capillus-veneris', family: 'Pteridaceae',
+      rarity: 'Common', x: 860, y: 370, depth: 48, scale: 1.1,
+      note: 'Delicate wedge-shaped pinnae borne on slender, glossy ebony stems.'
+    },
+    {
+      id: 'lavender', common: 'English Lavender', latin: 'Lavandula angustifolia', family: 'Lamiaceae',
+      rarity: 'Common', x: 1320, y: 420, depth: 72, scale: 1.1,
+      note: 'Aromatic violet flower spikes favored by conservatory pollinators.'
+    },
+    {
+      id: 'poppy', common: 'Field Poppy', latin: 'Papaver rhoeas', family: 'Papaveraceae',
+      rarity: 'Uncommon', x: 1840, y: 480, depth: 36, scale: 1.1,
+      note: 'Papery scarlet petals encircling a velvety dark seed capsule.'
+    },
+    {
+      id: 'clover', common: 'Red Clover', latin: 'Trifolium pratense', family: 'Fabaceae',
+      rarity: 'Common', x: 560, y: 920, depth: 62, scale: 1.05,
+      note: 'Three-lobed leaves marked with pale chevrons beneath rosy blooms.'
+    },
+    {
+      id: 'monstera', common: 'Monstera Leaf', latin: 'Monstera deliciosa', family: 'Araceae',
+      rarity: 'Uncommon', x: 1120, y: 820, depth: 18, scale: 1.25,
+      note: 'Tropical fenestrations allow dappled canopy light and wind to pass through.'
+    },
+    {
+      id: 'dandelion', common: 'Dandelion Puff', latin: 'Taraxacum officinale', family: 'Asteraceae',
+      rarity: 'Common', x: 1620, y: 860, depth: 82, scale: 1.1,
+      note: 'Silvery parachute achenes engineered to drift on the gentlest draft.'
+    },
+    {
+      id: 'rose', common: 'Dog Rose', latin: 'Rosa canina', family: 'Rosaceae',
+      rarity: 'Rare', x: 2020, y: 940, depth: 56, scale: 1.15,
+      note: 'Five-petaled wild rose prized for its luminous blush and vitamin-rich hips.'
+    },
+    {
+      id: 'daisy', common: 'English Daisy', latin: 'Bellis perennis', family: 'Asteraceae',
+      rarity: 'Common', x: 840, y: 1160, depth: 40, scale: 1.0,
+      note: 'Classic composite bloom whose white rays close softly at dusk.'
+    },
+    {
+      id: 'amanita', common: 'Fly Agaric', latin: 'Amanita muscaria', family: 'Amanitaceae',
+      rarity: 'Rare', x: 1460, y: 1180, depth: 90, scale: 1.1,
+      note: 'Rare mossy-floor fungus with crimson cap flecked in ivory warts.'
+    }
+  ];
+
+  // Game state
+  let started = false;
+  let audioEnabled = true;
+  let audioCtx = null;
+  let lampIndex = 0;
+  let catalog = loadCatalog();
+
+  // Camera / periscope optical state
+  const cam = {
+    x: WORLD_W / 2,
+    y: WORLD_H / 2,
+    targetX: WORLD_W / 2,
+    targetY: WORLD_H / 2,
+    zoom: 1.2,
+    targetZoom: 1.2,
+    focus: 50,
+    targetFocus: 50
+  };
+
+  let flashAlpha = 0;
+  let lockProgress = 0;
+  let activeSpecimen = null;
+  let activeSharpness = 0;
+  let activeLocked = false;
+  let toastTimer = null;
+  let lastTime = performance.now();
+
+  // Input tracking
+  const keys = new Set();
+  let isDragging = false;
+  let dragLastX = 0;
+  let dragLastY = 0;
+
+  // Ambient particles (pollen, dust, seeds)
+  const motes = Array.from({ length: 75 }, () => ({
+    x: Math.random() * WORLD_W,
+    y: Math.random() * WORLD_H,
+    r: 1 + Math.random() * 2.4,
+    vx: 4 + Math.random() * 10,
+    vy: -3 + Math.random() * 6,
+    phase: Math.random() * Math.PI * 2,
+    glow: Math.random() < 0.35
+  }));
+
+  // Butterfly
+  const butterfly = {
+    x: 1100, y: 650, vx: 38, vy: 12, wing: 0, angle: 0, turnTimer: 0
+  };
+
+  // Background fern silhouettes for depth
+  const bgFerns = Array.from({ length: 28 }, (_, i) => ({
+    x: (i / 28) * WORLD_W + (Math.random() - 0.5) * 140,
+    y: 260 + Math.random() * (WORLD_H - 360),
+    scale: 0.7 + Math.random() * 1.1,
+    rot: (Math.random() - 0.5) * 1.2,
+    alpha: 0.16 + Math.random() * 0.14
+  }));
+
+  // Persistence
+  function loadCatalog() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveCatalog() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...catalog]));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Audio feedback (Web Audio API)
+  function ensureAudio() {
+    if (!audioEnabled) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playShutterSound(isNew) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    // Mechanical brass click
+    const clickOsc = ac.createOscillator();
+    const clickGain = ac.createGain();
+    clickOsc.type = 'triangle';
+    clickOsc.frequency.setValueAtTime(520, now);
+    clickOsc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+    clickGain.gain.setValueAtTime(0.18, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    clickOsc.connect(clickGain).connect(ac.destination);
+    clickOsc.start(now);
+    clickOsc.stop(now + 0.08);
+
+    // Gentle botanical chime
+    if (isNew) {
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + 0.07 + i * 0.075);
+        gain.gain.setValueAtTime(0.001, now + 0.07 + i * 0.075);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.1 + i * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55 + i * 0.075);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(now + 0.07 + i * 0.075);
+        osc.stop(now + 0.6 + i * 0.075);
+      });
+    }
+  }
+
+  // Procedural botanical illustration renderer (used both in-world and journal thumbnails)
+  function drawSpecimenArt(c, id, time = 0) {
+    c.save();
+    const sway = Math.sin(time * 1.4) * 0.04;
+    c.rotate(sway);
+
+    switch (id) {
+      case 'ginkgo': {
+        // Stem
+        c.strokeStyle = '#6c5a32';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 44);
+        c.quadraticCurveTo(4, 18, 0, 2);
+        c.stroke();
+        // Fan leaf
+        const grad = c.createRadialGradient(0, -10, 4, 0, -16, 48);
+        grad.addColorStop(0, '#c8d66b');
+        grad.addColorStop(0.7, '#d9b94b');
+        grad.addColorStop(1, '#b58d2e');
+        c.fillStyle = grad;
+        c.beginPath();
+        c.moveTo(0, 6);
+        c.lineTo(-42, -20);
+        c.quadraticCurveTo(-24, -46, -2, -32);
+        c.lineTo(0, -16);
+        c.lineTo(2, -32);
+        c.quadraticCurveTo(24, -46, 42, -20);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = 'rgba(110, 86, 26, 0.45)';
+        c.lineWidth = 1;
+        for (let a = -0.9; a <= 0.9; a += 0.18) {
+          c.beginPath();
+          c.moveTo(0, 4);
+          c.lineTo(Math.sin(a) * 38, -Math.cos(a) * 32 - 2);
+          c.stroke();
+        }
+        break;
+      }
+      case 'fern': {
+        c.strokeStyle = '#2d241c';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.quadraticCurveTo(-6, 0, 6, -46);
+        c.stroke();
+        for (let i = -3; i <= 5; i++) {
+          const y = -i * 8 + 16;
+          const x = Math.sin(i * 0.4) * 4;
+          const side = i % 2 === 0 ? 1 : -1;
+          c.save();
+          c.translate(x, y);
+          c.rotate(side * 0.4);
+          c.fillStyle = i % 2 === 0 ? '#5fa366' : '#4d8c55';
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.quadraticCurveTo(side * 16, -12, side * 26, -2);
+          c.quadraticCurveTo(side * 14, 10, 0, 0);
+          c.fill();
+          c.restore();
+        }
+        break;
+      }
+      case 'lavender': {
+        c.strokeStyle = '#4f6d4c';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.lineTo(0, -40);
+        c.stroke();
+        for (let i = 0; i < 8; i++) {
+          const y = -38 + i * 7;
+          const s = 6 + (i < 4 ? i * 1.4 : (7 - i) * 1.4);
+          c.fillStyle = i % 2 === 0 ? '#8c6ad1' : '#7350ba';
+          c.beginPath();
+          c.ellipse(-s * 0.7, y, 5, 3.2, -0.5, 0, Math.PI * 2);
+          c.ellipse(s * 0.7, y, 5, 3.2, 0.5, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#9d7fe0';
+        c.beginPath();
+        c.ellipse(0, -44, 4, 6, 0, 0, Math.PI * 2);
+        c.fill();
+        break;
+      }
+      case 'poppy': {
+        c.strokeStyle = '#456b43';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.lineTo(0, 6);
+        c.stroke();
+        for (let i = 0; i < 4; i++) {
+          c.save();
+          c.rotate((i * Math.PI) / 2 + Math.PI / 4);
+          const g = c.createRadialGradient(0, -16, 4, 0, -18, 22);
+          g.addColorStop(0, '#a61c1c');
+          g.addColorStop(0.6, '#e03e2d');
+          g.addColorStop(1, '#ed5f42');
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(0, -18, 19, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+        c.fillStyle = '#231c18';
+        c.beginPath();
+        c.arc(0, 0, 9, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#738f51';
+        c.beginPath();
+        c.arc(0, 0, 4.5, 0, Math.PI * 2);
+        c.fill();
+        break;
+      }
+      case 'clover': {
+        c.strokeStyle = '#3f6e3f';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(0, 46);
+        c.lineTo(0, 8);
+        c.stroke();
+        for (let i = 0; i < 3; i++) {
+          c.save();
+          c.rotate((i * 2 * Math.PI) / 3 - Math.PI / 2);
+          c.fillStyle = '#4e9655';
+          c.beginPath();
+          c.ellipse(16, 0, 14, 11, 0, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = 'rgba(218, 237, 200, 0.65)';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(14, 0, 6, -1.1, 1.1);
+          c.stroke();
+          c.restore();
+        }
+        // Small blossom
+        c.fillStyle = '#d46a92';
+        c.beginPath();
+        c.arc(18, -22, 10, 0, Math.PI * 2);
+        c.fill();
+        break;
+      }
+      case 'monstera': {
+        c.strokeStyle = '#2d5736';
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.lineTo(0, 8);
+        c.stroke();
+        c.fillStyle = '#2e7d4f';
+        c.beginPath();
+        c.moveTo(0, 26);
+        c.bezierCurveTo(-48, 20, -44, -38, 0, -44);
+        c.bezierCurveTo(44, -38, 48, 20, 0, 26);
+        c.fill();
+        // Cutouts
+        c.fillStyle = '#182b22';
+        [[-22, -14, -12, -10], [-24, 2, -12, 4], [22, -14, 12, -10], [24, 2, 12, 4]].forEach(([x1, y1, x2, y2]) => {
+          c.beginPath();
+          c.ellipse((x1 + x2) / 2, (y1 + y2) / 2, 10, 4, x1 < 0 ? 0.35 : -0.35, 0, Math.PI * 2);
+          c.fill();
+        });
+        c.strokeStyle = '#68b581';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(0, 24);
+        c.lineTo(0, -38);
+        c.stroke();
+        break;
+      }
+      case 'dandelion': {
+        c.strokeStyle = '#5c7848';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.lineTo(0, 2);
+        c.stroke();
+        c.strokeStyle = 'rgba(245, 242, 232, 0.85)';
+        c.lineWidth = 1.2;
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          const len = 26 + (i % 2) * 5;
+          c.beginPath();
+          c.moveTo(0, -4);
+          c.lineTo(Math.cos(a) * len, -4 + Math.sin(a) * len);
+          c.stroke();
+          c.fillStyle = '#faf6e8';
+          c.beginPath();
+          c.arc(Math.cos(a) * len, -4 + Math.sin(a) * len, 2.2, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#756642';
+        c.beginPath();
+        c.arc(0, -4, 7, 0, Math.PI * 2);
+        c.fill();
+        break;
+      }
+      case 'rose': {
+        c.strokeStyle = '#3f633e';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.lineTo(0, 6);
+        c.stroke();
+        for (let i = 0; i < 5; i++) {
+          c.save();
+          c.rotate((i * 2 * Math.PI) / 5);
+          c.fillStyle = '#f2bfd0';
+          c.beginPath();
+          c.ellipse(0, -18, 12, 16, 0, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = '#e38fad';
+          c.beginPath();
+          c.ellipse(0, -12, 6, 9, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+        c.fillStyle = '#e6c04c';
+        c.beginPath();
+        c.arc(0, 0, 8, 0, Math.PI * 2);
+        c.fill();
+        break;
+      }
+      case 'daisy': {
+        c.strokeStyle = '#4e7544';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 48);
+        c.lineTo(0, 4);
+        c.stroke();
+        c.fillStyle = '#faf8f0';
+        for (let i = 0; i < 12; i++) {
+          c.save();
+          c.rotate((i * Math.PI) / 6);
+          c.beginPath();
+          c.ellipse(0, -20, 4.5, 13, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+        c.fillStyle = '#ebbd36';
+        c.beginPath();
+        c.arc(0, 0, 10, 0, Math.PI * 2);
+        c.fill();
+        break;
+      }
+      case 'amanita': {
+        // Stem
+        c.fillStyle = '#efe7d2';
+        c.beginPath();
+        c.roundRect(-10, 2, 20, 38, 6);
+        c.fill();
+        // Skirt
+        c.fillStyle = '#e2d7bc';
+        c.beginPath();
+        c.ellipse(0, 16, 15, 5, 0, 0, Math.PI * 2);
+        c.fill();
+        // Red cap
+        const g = c.createRadialGradient(-8, -16, 4, 0, -6, 36);
+        g.addColorStop(0, '#eb4c3b');
+        g.addColorStop(1, '#9e2119');
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(0, 4, 34, Math.PI, 0, false);
+        c.closePath();
+        c.fill();
+        // Ivory spots
+        c.fillStyle = '#f8f2e4';
+        [[-16, -8, 4.5], [0, -18, 5], [16, -9, 4], [-6, -2, 3.2], [9, -18, 2.8]].forEach(([sx, sy, sr]) => {
+          c.beginPath();
+          c.arc(sx, sy, sr, 0, Math.PI * 2);
+          c.fill();
+        });
+        break;
+      }
+    }
+    c.restore();
+  }
+
+  // Resize canvas cleanly
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Toast helper
+  function showToast(title, sub) {
+    toastTitleEl.textContent = title;
+    toastSubEl.textContent = sub;
+    toastEl.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+  }
+
+  // Update HUD counters & Journal UI
+  function updateCatalogUI() {
+    const count = catalog.size;
+    catalogCountEl.textContent = `${count} / ${SPECIMENS.length}`;
+    journalBadgeEl.textContent = String(count);
+    journalProgressText.textContent = `${count} of ${SPECIMENS.length} specimens cataloged`;
+    journalProgressBar.style.width = `${(count / SPECIMENS.length) * 100}%`;
+
+    specimenGrid.innerHTML = '';
+    SPECIMENS.forEach((sp) => {
+      const found = catalog.has(sp.id);
+      const card = document.createElement('div');
+      card.className = `specimen-card${found ? '' : ' locked'}`;
+
+      const thumb = document.createElement('canvas');
+      thumb.className = 'specimen-thumb';
+      thumb.width = 124;
+      thumb.height = 124;
+      const tctx = thumb.getContext('2d');
+      tctx.translate(62, 66);
+      tctx.scale(0.95, 0.95);
+      if (!found) tctx.filter = 'grayscale(100%) brightness(0.35)';
+      drawSpecimenArt(tctx, sp.id, 0);
+      card.appendChild(thumb);
+
+      const info = document.createElement('div');
+      info.className = 'specimen-info';
+      info.innerHTML = `
+        <div class="specimen-title-row">
+          <span class="specimen-common">${found ? sp.common : 'Undiscovered Specimen'}</span>
+          <span class="rarity-tag ${sp.rarity}">${sp.rarity}</span>
+        </div>
+        <div class="specimen-latin">${found ? sp.latin + ' · ' + sp.family : 'Depth plane: ~' + sp.depth + '%'}</div>
+        <div class="specimen-note">${found ? sp.note : 'Sweep the conservatory and lock focus to press this specimen.'}</div>
+      `;
+      card.appendChild(info);
+      specimenGrid.appendChild(card);
+    });
+  }
+
+  function attemptCapture() {
+    if (!started || !journalDrawer.classList.contains('hidden')) return;
+    flashAlpha = 0.55;
+
+    if (activeSpecimen && activeLocked) {
+      const isNew = !catalog.has(activeSpecimen.id);
+      catalog.add(activeSpecimen.id);
+      saveCatalog();
+      updateCatalogUI();
+      playShutterSound(isNew);
+      if (isNew) {
+        showToast(`Pressed: ${activeSpecimen.common}!`, `${activeSpecimen.latin} saved to Field Journal`);
+      } else {
+        showToast(`Re-observed: ${activeSpecimen.common}`, 'Already preserved in your Field Journal');
+      }
+    } else if (activeSpecimen) {
+      playShutterSound(false);
+      showToast('Out of Focus', `Adjust Focus toward ${activeSpecimen.depth}% and Zoom in slightly`);
+    } else {
+      playShutterSound(false);
+    }
+  }
+
+  // Controls
+  startBtn.addEventListener('click', () => {
+    started = true;
+    introOverlay.classList.add('hidden');
+    hudTop.classList.remove('hidden');
+    hudBottom.classList.remove('hidden');
+    ensureAudio();
+  });
+
+  zoomSlider.addEventListener('input', () => {
+    cam.targetZoom = parseFloat(zoomSlider.value);
+  });
+
+  focusSlider.addEventListener('input', () => {
+    cam.targetFocus = parseFloat(focusSlider.value);
+  });
+
+  captureBtn.addEventListener('click', attemptCapture);
+
+  lampBtn.addEventListener('click', () => {
+    lampIndex = (lampIndex + 1) % LAMPS.length;
+    lampBtn.textContent = LAMPS[lampIndex].name;
+  });
+
+  audioBtn.addEventListener('click', () => {
+    audioEnabled = !audioEnabled;
+    audioBtn.textContent = audioEnabled ? '🔊 Sound' : '🔇 Muted';
+  });
+
+  journalBtn.addEventListener('click', () => {
+    journalDrawer.classList.toggle('hidden');
+  });
+
+  closeJournalBtn.addEventListener('click', () => {
+    journalDrawer.classList.add('hidden');
+  });
+
+  resetBtn.addEventListener('click', () => {
+    catalog.clear();
+    saveCatalog();
+    updateCatalogUI();
+    showToast('Expedition Reset', 'Your field journal pages are fresh again');
+  });
+
+  // Pointer & wheel interaction
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!started || !journalDrawer.classList.contains('hidden')) return;
+    isDragging = true;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    canvas._downX = e.clientX;
+    canvas._downY = e.clientY;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isDragging || !started) return;
+    const dx = e.clientX - dragLastX;
+    const dy = e.clientY - dragLastY;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    cam.targetX -= dx / cam.zoom;
+    cam.targetY -= dy / cam.zoom;
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+    const moved = Math.hypot(e.clientX - (canvas._downX || 0), e.clientY - (canvas._downY || 0));
+    if (moved < 6 && started && journalDrawer.classList.contains('hidden')) {
+      attemptCapture();
+    }
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    if (!started) return;
+    e.preventDefault();
+    cam.targetZoom = Math.max(1, Math.min(3, cam.targetZoom - e.deltaY * 0.0014));
+    zoomSlider.value = cam.targetZoom.toFixed(2);
+  }, { passive: false });
+
+  // Keyboard controls
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (!started && (k === 'enter' || k === ' ')) {
+      startBtn.click();
+      return;
+    }
+    if (!started) return;
+    if (k === 'j') {
+      journalDrawer.classList.toggle('hidden');
+      return;
+    }
+    if (k === 'escape') {
+      journalDrawer.classList.add('hidden');
+      return;
+    }
+    if (k === 'l') {
+      lampIndex = (lampIndex + 1) % LAMPS.length;
+      lampBtn.textContent = LAMPS[lampIndex].name;
+      return;
+    }
+    if (k === ' ' || k === 'enter') {
+      e.preventDefault();
+      attemptCapture();
+      return;
+    }
+    keys.add(k);
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.key.toLowerCase());
+  });
+
+  // Render conservatory background
+  function drawConservatory(w, h, time) {
+    const lamp = LAMPS[lampIndex];
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    bgGrad.addColorStop(0, lamp.bgTop);
+    bgGrad.addColorStop(1, lamp.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Subtle glasshouse arches
+    ctx.save();
+    ctx.strokeStyle = 'rgba(205, 224, 196, 0.09)';
+    ctx.lineWidth = 6;
+    for (let x = 200; x < WORLD_W; x += 400) {
+      ctx.beginPath();
+      ctx.moveTo(x, WORLD_H);
+      ctx.lineTo(x, 300);
+      ctx.arc(x + 200, 300, 200, Math.PI, 0, false);
+      ctx.stroke();
+    }
+    // Horizontal glazing bars
+    ctx.lineWidth = 2;
+    for (let y = 180; y < WORLD_H; y += 220) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WORLD_W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Diagonal sunbeams
+    ctx.save();
+    const beamColor = lamp.id === 'moon' ? 'rgba(130, 175, 240, 0.05)' : lamp.id === 'amber' ? 'rgba(255, 200, 115, 0.07)' : 'rgba(255, 246, 204, 0.065)';
+    ctx.fillStyle = beamColor;
+    for (let i = 0; i < 5; i++) {
+      const bx = 220 + i * 480 + Math.sin(time * 0.25 + i) * 30;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + 190, 0);
+      ctx.lineTo(bx - 120, WORLD_H);
+      ctx.lineTo(bx - 310, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Wooden potting shelves
+    ctx.fillStyle = 'rgba(68, 49, 31, 0.42)';
+    [540, 990, 1280].forEach((sy) => {
+      ctx.fillRect(0, sy, WORLD_W, 24);
+      ctx.fillStyle = 'rgba(180, 145, 95, 0.14)';
+      ctx.fillRect(0, sy, WORLD_W, 3);
+      ctx.fillStyle = 'rgba(68, 49, 31, 0.42)';
+    });
+
+    // Background fern silhouettes
+    bgFerns.forEach((f) => {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot + Math.sin(time * 0.8 + f.x * 0.01) * 0.03);
+      ctx.scale(f.scale, f.scale);
+      ctx.globalAlpha = f.alpha;
+      drawSpecimenArt(ctx, 'fern', 0);
+      ctx.restore();
+    });
+  }
+
+  // Draw brass periscope bezel & reticle
+  function drawPeriscopeBezel(w, h) {
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) * 0.44;
+
+    // Outer dark mask outside circular lens
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2, true);
+    ctx.fillStyle = 'rgba(7, 13, 10, 0.94)';
+    ctx.fill();
+
+    // Subtle lens edge vignette
+    const vig = ctx.createRadialGradient(cx, cy, radius * 0.62, cx, cy, radius);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(5,10,8,0.58)');
+    ctx.fillStyle = vig;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass ring bezel
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#8f6b2e';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#e6c677';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 1, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Degree tick marks
+    ctx.strokeStyle = 'rgba(230, 198, 119, 0.48)';
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const inner = i % 3 === 0 ? radius - 14 : radius - 8;
+      ctx.lineWidth = i % 3 === 0 ? 1.8 : 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      ctx.lineTo(cx + Math.cos(a) * (radius - 2), cy + Math.sin(a) * (radius - 2));
+      ctx.stroke();
+    }
+
+    // Center reticle
+    const retColor = activeLocked ? '#57c48c' : activeSpecimen ? '#e6c677' : 'rgba(230, 198, 119, 0.52)';
+    ctx.strokeStyle = retColor;
+    ctx.lineWidth = activeLocked ? 2 : 1.3;
+    const rSize = 32;
+
+    // Crosshair lines with center gap
+    ctx.beginPath();
+    ctx.moveTo(cx - rSize - 16, cy);
+    ctx.lineTo(cx - 12, cy);
+    ctx.moveTo(cx + 12, cy);
+    ctx.lineTo(cx + rSize + 16, cy);
+    ctx.moveTo(cx, cy - rSize - 16);
+    ctx.lineTo(cx, cy - 12);
+    ctx.moveTo(cx, cy + 12);
+    ctx.lineTo(cx, cy + rSize + 16);
+    ctx.stroke();
+
+    // Outer focus ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Focus lock progress arc
+    if (activeSpecimen && lockProgress > 0.01) {
+      ctx.strokeStyle = activeLocked ? '#57c48c' : '#e6c677';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 49, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lockProgress);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // Main simulation loop
+  function tick(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    const time = now * 0.001;
+
+    // Keyboard panning / zoom / focus
+    if (started && journalDrawer.classList.contains('hidden')) {
+      const panSpeed = 420 / cam.zoom;
+      if (keys.has('w') || keys.has('arrowup')) cam.targetY -= panSpeed * dt;
+      if (keys.has('s') || keys.has('arrowdown')) cam.targetY += panSpeed * dt;
+      if (keys.has('a') || keys.has('arrowleft')) cam.targetX -= panSpeed * dt;
+      if (keys.has('d') || keys.has('arrowright')) cam.targetX += panSpeed * dt;
+      if (keys.has('z')) {
+        cam.targetZoom = Math.min(3, cam.targetZoom + 1.1 * dt);
+        zoomSlider.value = cam.targetZoom.toFixed(2);
+      }
+      if (keys.has('x')) {
+        cam.targetZoom = Math.max(1, cam.targetZoom - 1.1 * dt);
+        zoomSlider.value = cam.targetZoom.toFixed(2);
+      }
+      if (keys.has('q')) {
+        cam.targetFocus = Math.max(0, cam.targetFocus - 48 * dt);
+        focusSlider.value = String(Math.round(cam.targetFocus));
+      }
+      if (keys.has('e')) {
+        cam.targetFocus = Math.min(100, cam.targetFocus + 48 * dt);
+        focusSlider.value = String(Math.round(cam.targetFocus));
+      }
+    }
+
+    // Clamp camera to world bounds
+    cam.targetX = Math.max(180, Math.min(WORLD_W - 180, cam.targetX));
+    cam.targetY = Math.max(160, Math.min(WORLD_H - 160, cam.targetY));
+
+    // Smooth optical damping
+    const damp = 1 - Math.exp(-10 * dt);
+    cam.x += (cam.targetX - cam.x) * damp;
+    cam.y += (cam.targetY - cam.y) * damp;
+    cam.zoom += (cam.targetZoom - cam.zoom) * damp;
+    cam.focus += (cam.targetFocus - cam.focus) * damp;
+
+    zoomValEl.textContent = `${cam.zoom.toFixed(1)}×`;
+    focusValEl.textContent = `${Math.round(cam.focus)}%`;
+
+    // Ambient motes
+    motes.forEach((m) => {
+      m.x += (m.vx + Math.sin(time + m.phase) * 8) * dt;
+      m.y += (m.vy + Math.cos(time * 0.8 + m.phase) * 5) * dt;
+      if (m.x > WORLD_W) m.x -= WORLD_W;
+      if (m.y < 0) m.y += WORLD_H;
+      if (m.y > WORLD_H) m.y -= WORLD_H;
+    });
+
+    // Butterfly flight
+    butterfly.wing += dt * 16;
+    butterfly.turnTimer -= dt;
+    if (butterfly.turnTimer <= 0) {
+      butterfly.turnTimer = 1.8 + Math.random() * 2.2;
+      const a = Math.random() * Math.PI * 2;
+      butterfly.vx = Math.cos(a) * 46;
+      butterfly.vy = Math.sin(a) * 32;
+    }
+    butterfly.x += butterfly.vx * dt;
+    butterfly.y += butterfly.vy * dt;
+    if (butterfly.x < 160 || butterfly.x > WORLD_W - 160) butterfly.vx *= -1;
+    if (butterfly.y < 160 || butterfly.y > WORLD_H - 160) butterfly.vy *= -1;
+
+    // Detect closest specimen to reticle
+    let closest = null;
+    let closestDist = 92;
+    SPECIMENS.forEach((sp) => {
+      const d = Math.hypot(sp.x - cam.x, sp.y - cam.y);
+      if (d < closestDist) {
+        closestDist = d;
+        closest = sp;
+      }
+    });
+
+    activeSpecimen = closest;
+    if (closest) {
+      const depthDiff = Math.abs(cam.focus - closest.depth);
+      activeSharpness = Math.max(0, 1 - depthDiff / 36);
+      activeLocked = activeSharpness > 0.78 && cam.zoom >= 1.35;
+      const targetLock = Math.min(1, activeSharpness * (cam.zoom >= 1.35 ? 1 : 0.65));
+      lockProgress += (targetLock - lockProgress) * Math.min(1, dt * 8);
+
+      targetStatusEl.className = `status-dot ${activeLocked ? 'locked' : 'detected'}`;
+      targetNameEl.textContent = catalog.has(closest.id)
+        ? `${closest.common} (${Math.round(activeSharpness * 100)}% sharp)`
+        : activeLocked
+          ? `FOCUS LOCKED · Press!`
+          : `Specimen · Focus ~${closest.depth}%`;
+      captureBtn.classList.toggle('ready', activeLocked);
+    } else {
+      activeSharpness = 0;
+      activeLocked = false;
+      lockProgress += (0 - lockProgress) * Math.min(1, dt * 8);
+      targetStatusEl.className = 'status-dot';
+      targetNameEl.textContent = 'Scanning Conservatory…';
+      captureBtn.classList.remove('ready');
+    }
+
+    // Draw frame
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.x, -cam.y);
+
+    drawConservatory(w, h, time);
+
+    // Draw specimens with focus blur simulation
+    SPECIMENS.forEach((sp) => {
+      const depthDiff = Math.abs(cam.focus - sp.depth);
+      const blurPx = Math.min(7, depthDiff * 0.14);
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.scale(sp.scale, sp.scale);
+      if (blurPx > 0.6) {
+        ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+      }
+      drawSpecimenArt(ctx, sp.id, time + sp.x * 0.01);
+      ctx.restore();
+
+      // Subtle discovery shimmer for uncollected specimens when close
+      if (!catalog.has(sp.id) && LAMPS[lampIndex].id === 'moon') {
+        const pulse = 0.22 + 0.15 * Math.sin(time * 3 + sp.depth);
+        ctx.fillStyle = `rgba(140, 225, 255, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y - 4, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Draw butterfly
+    ctx.save();
+    ctx.translate(butterfly.x, butterfly.y);
+    ctx.rotate(Math.atan2(butterfly.vy, butterfly.vx) + Math.PI / 2);
+    const flap = Math.abs(Math.sin(butterfly.wing));
+    ctx.fillStyle = 'rgba(248, 245, 232, 0.9)';
+    ctx.beginPath();
+    ctx.ellipse(-7 * flap, 0, 7 * flap + 2, 10, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(7 * flap, 0, 7 * flap + 2, 10, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Draw ambient pollen motes
+    const isMoon = LAMPS[lampIndex].id === 'moon';
+    motes.forEach((m) => {
+      ctx.fillStyle = isMoon && m.glow ? 'rgba(170, 225, 255, 0.65)' : 'rgba(255, 242, 196, 0.35)';
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.restore();
+
+    // Lighting tint
+    ctx.fillStyle = LAMPS[lampIndex].overlay;
+    ctx.fillRect(0, 0, w, h);
+
+    // Brass periscope aperture & reticle
+    drawPeriscopeBezel(w, h);
+
+    // Shutter flash
+    if (flashAlpha > 0.005) {
+      ctx.fillStyle = `rgba(252, 248, 232, ${flashAlpha})`;
+      ctx.fillRect(0, 0, w, h);
+      flashAlpha *= Math.exp(-9 * dt);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // Initialize
+  updateCatalogUI();
+  requestAnimationFrame(tick);
+})();

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Herbarium Periscope — Botanical Field Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="periscopeCanvas"></canvas>
+
+    <!-- Intro / Title Overlay -->
+    <div id="introOverlay" class="overlay">
+      <div class="intro-card">
+        <div class="emblem">✿</div>
+        <h1>Herbarium Periscope</h1>
+        <p class="subtitle">Royal Glasshouse Optical Specimen Simulator</p>
+        <p class="intro-desc">
+          Sweep the brass periscope through the sunlit conservatory, dial in the optical focus ring,
+          and press rare botanical specimens into your field journal.
+        </p>
+        <div class="controls-legend">
+          <span><strong>Mouse / WASD</strong> Pan</span>
+          <span><strong>Scroll / Z, X</strong> Zoom</span>
+          <span><strong>Q, E / Slider</strong> Focus</span>
+          <span><strong>Click / Space</strong> Press</span>
+          <span><strong>L</strong> Lamp</span>
+          <span><strong>J</strong> Journal</span>
+        </div>
+        <button id="startBtn" class="btn-brass">Begin Observation</button>
+      </div>
+    </div>
+
+    <!-- Minimal Top HUD -->
+    <header id="hudTop" class="hud hidden">
+      <div class="hud-pill">
+        <span class="hud-label">CATALOG</span>
+        <span id="catalogCount" class="hud-value">0 / 10</span>
+      </div>
+      <div class="hud-pill target-pill" id="targetPill">
+        <span id="targetStatus" class="status-dot"></span>
+        <span id="targetName">Scanning Conservatory…</span>
+      </div>
+      <div class="hud-actions">
+        <button id="lampBtn" class="hud-btn" title="Cycle Lamp (L)">☀ Sunlight</button>
+        <button id="audioBtn" class="hud-btn" title="Toggle Sound">🔊 Sound</button>
+        <button id="journalBtn" class="hud-btn btn-accent" title="Open Field Journal (J)">
+          Field Journal <span id="journalBadge" class="badge">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom Optical Instrument Bar -->
+    <footer id="hudBottom" class="hud hidden">
+      <div class="instrument-dial">
+        <label for="zoomSlider">ZOOM <span id="zoomVal">1.2×</span></label>
+        <input type="range" id="zoomSlider" min="1" max="3" step="0.05" value="1.2" />
+      </div>
+      <button id="captureBtn" class="capture-btn" title="Capture & Press Specimen (Space)">
+        <span class="shutter-inner"></span>
+        <span class="capture-label">PRESS</span>
+      </button>
+      <div class="instrument-dial">
+        <label for="focusSlider">FOCUS <span id="focusVal">50%</span></label>
+        <input type="range" id="focusSlider" min="0" max="100" step="1" value="50" />
+      </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden">
+      <div class="toast-icon">✦</div>
+      <div>
+        <div id="toastTitle" class="toast-title">Specimen Pressed!</div>
+        <div id="toastSub" class="toast-sub">Ginkgo biloba added to journal</div>
+      </div>
+    </div>
+
+    <!-- Field Journal Drawer -->
+    <aside id="journalDrawer" class="journal-drawer hidden" aria-label="Herbarium Field Journal">
+      <div class="journal-header">
+        <div>
+          <h2>Herbarium Field Journal</h2>
+          <p id="journalProgressText" class="journal-sub">0 of 10 specimens cataloged</p>
+        </div>
+        <button id="closeJournalBtn" class="icon-btn" title="Close Journal (Esc / J)">✕</button>
+      </div>
+      <div class="progress-bar-wrap">
+        <div id="journalProgressBar" class="progress-bar-fill"></div>
+      </div>
+      <div id="specimenGrid" class="specimen-grid"></div>
+      <div class="journal-footer">
+        <button id="resetBtn" class="btn-outline">Reset Expedition</button>
+      </div>
+    </aside>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
