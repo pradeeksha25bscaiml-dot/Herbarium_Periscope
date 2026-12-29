@@ -702,25 +702,73 @@
   function drawConservatory(w, h, time) {
     const lamp = LAMPS[lampIndex];
     const bgGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    bgGrad.addColorStop(0, lamp.bgTop);
+    bgGrad.addColorStop(0, lamp.id === 'moon' ? '#1c334d' : lamp.id === 'amber' ? '#3d3320' : '#2f5443');
+    bgGrad.addColorStop(0.5, lamp.bgTop);
     bgGrad.addColorStop(1, lamp.bgBot);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // Subtle glasshouse arches
+    // Transparent domed glass skylight panels with soft sky glow
     ctx.save();
-    ctx.strokeStyle = 'rgba(205, 224, 196, 0.09)';
-    ctx.lineWidth = 6;
+    for (let x = 0; x < WORLD_W; x += 400) {
+      const paneGrad = ctx.createLinearGradient(x, 0, x, 560);
+      if (lamp.id === 'moon') {
+        paneGrad.addColorStop(0, 'rgba(130, 185, 240, 0.22)');
+        paneGrad.addColorStop(1, 'rgba(70, 120, 175, 0.04)');
+      } else if (lamp.id === 'amber') {
+        paneGrad.addColorStop(0, 'rgba(255, 215, 135, 0.2)');
+        paneGrad.addColorStop(1, 'rgba(180, 130, 70, 0.04)');
+      } else {
+        paneGrad.addColorStop(0, 'rgba(218, 246, 232, 0.26)');
+        paneGrad.addColorStop(1, 'rgba(140, 200, 175, 0.04)');
+      }
+      ctx.fillStyle = paneGrad;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, 540);
+      ctx.lineTo(x + 12, 300);
+      ctx.arc(x + 200, 300, 188, Math.PI, 0, false);
+      ctx.lineTo(x + 388, 540);
+      ctx.closePath();
+      ctx.fill();
+
+      // Diagonal transparent glass sheen / reflection
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+      ctx.beginPath();
+      ctx.moveTo(x + 70, 160);
+      ctx.lineTo(x + 115, 145);
+      ctx.lineTo(x + 35, 520);
+      ctx.lineTo(x + 12, 520);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Wrought-iron glasshouse arches & cross-mullions
+    ctx.save();
+    ctx.strokeStyle = 'rgba(212, 228, 210, 0.22)';
+    ctx.lineWidth = 7;
     for (let x = 200; x < WORLD_W; x += 400) {
       ctx.beginPath();
       ctx.moveTo(x, WORLD_H);
       ctx.lineTo(x, 300);
       ctx.arc(x + 200, 300, 200, Math.PI, 0, false);
       ctx.stroke();
+
+      // Subtle inner iron rib
+      ctx.save();
+      ctx.strokeStyle = 'rgba(30, 48, 40, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, WORLD_H);
+      ctx.lineTo(x + 12, 300);
+      ctx.arc(x + 200, 300, 188, Math.PI, 0, false);
+      ctx.stroke();
+      ctx.restore();
     }
     // Horizontal glazing bars
+    ctx.strokeStyle = 'rgba(205, 224, 196, 0.14)';
     ctx.lineWidth = 2;
-    for (let y = 180; y < WORLD_H; y += 220) {
+    for (let y = 160; y < WORLD_H; y += 190) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(WORLD_W, y);
@@ -728,32 +776,95 @@
     }
     ctx.restore();
 
-    // Diagonal sunbeams
+    // Diagonal sunbeams through glass roof
     ctx.save();
-    const beamColor = lamp.id === 'moon' ? 'rgba(130, 175, 240, 0.05)' : lamp.id === 'amber' ? 'rgba(255, 200, 115, 0.07)' : 'rgba(255, 246, 204, 0.065)';
+    const beamColor = lamp.id === 'moon' ? 'rgba(130, 175, 240, 0.055)' : lamp.id === 'amber' ? 'rgba(255, 200, 115, 0.075)' : 'rgba(255, 246, 204, 0.07)';
     ctx.fillStyle = beamColor;
-    for (let i = 0; i < 5; i++) {
-      const bx = 220 + i * 480 + Math.sin(time * 0.25 + i) * 30;
+    for (let i = 0; i < 6; i++) {
+      const bx = 180 + i * 420 + Math.sin(time * 0.25 + i) * 30;
       ctx.beginPath();
       ctx.moveTo(bx, 0);
-      ctx.lineTo(bx + 190, 0);
-      ctx.lineTo(bx - 120, WORLD_H);
-      ctx.lineTo(bx - 310, WORLD_H);
+      ctx.lineTo(bx + 185, 0);
+      ctx.lineTo(bx - 130, WORLD_H);
+      ctx.lineTo(bx - 315, WORLD_H);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
-    // Wooden potting shelves
-    ctx.fillStyle = 'rgba(68, 49, 31, 0.42)';
-    [540, 990, 1280].forEach((sy) => {
+    // Hanging glasshouse vine baskets suspended from arches
+    for (let i = 0; i < 5; i++) {
+      const hx = 400 + i * 400;
+      const hy = 205 + Math.sin(time * 0.7 + i) * 3;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(215, 205, 175, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(hx, 100);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+
+      // Basket bowl
+      ctx.fillStyle = 'rgba(110, 74, 46, 0.55)';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 22, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fill();
+
+      // Trailing vines
+      for (let v = -2; v <= 2; v++) {
+        const sway = Math.sin(time * 1.1 + i + v) * 5;
+        ctx.strokeStyle = 'rgba(84, 152, 98, 0.48)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx + v * 7, hy + 10);
+        ctx.quadraticCurveTo(hx + v * 12 + sway, hy + 48, hx + v * 9 + sway * 1.4, hy + 82 + (Math.abs(v) % 2) * 20);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Wooden potting shelves & mossy stone ledge
+    [540, 990, 1280].forEach((sy, idx) => {
+      ctx.fillStyle = idx === 2 ? 'rgba(66, 78, 68, 0.55)' : 'rgba(72, 51, 32, 0.52)';
       ctx.fillRect(0, sy, WORLD_W, 24);
-      ctx.fillStyle = 'rgba(180, 145, 95, 0.14)';
+      ctx.fillStyle = idx === 2 ? 'rgba(145, 190, 140, 0.22)' : 'rgba(205, 165, 110, 0.2)';
       ctx.fillRect(0, sy, WORLD_W, 3);
-      ctx.fillStyle = 'rgba(68, 49, 31, 0.42)';
+
+      // Decorative terracotta pots along the shelves
+      for (let px = 140; px < WORLD_W - 100; px += 340) {
+        ctx.save();
+        ctx.translate(px + (idx * 90), sy);
+        ctx.fillStyle = 'rgba(166, 92, 62, 0.52)';
+        ctx.beginPath();
+        ctx.moveTo(-18, -32);
+        ctx.lineTo(18, -32);
+        ctx.lineTo(13, 0);
+        ctx.lineTo(-13, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(196, 116, 82, 0.58)';
+        ctx.fillRect(-20, -37, 40, 6);
+
+        // Soft decorative foliage & small blooms in pots
+        const leafSway = Math.sin(time * 0.9 + px * 0.01) * 0.04;
+        ctx.rotate(leafSway);
+        ctx.fillStyle = 'rgba(74, 140, 88, 0.42)';
+        for (let l = -2; l <= 2; l++) {
+          ctx.beginPath();
+          ctx.ellipse(l * 10, -54 + Math.abs(l) * 5, 9, 20, l * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = (px + idx) % 2 === 0 ? 'rgba(235, 165, 175, 0.45)' : 'rgba(238, 210, 120, 0.42)';
+        ctx.beginPath();
+        ctx.arc(-8, -68, 6, 0, Math.PI * 2);
+        ctx.arc(8, -62, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     });
 
-    // Background fern silhouettes
+    // Background fern silhouettes for depth
     bgFerns.forEach((f) => {
       ctx.save();
       ctx.translate(f.x, f.y);
