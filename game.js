@@ -177,10 +177,10 @@
         { id: 'east-vault', label: 'East Orchid Vault', x: 1840, y: 540, safe: true, depth: 42 }
       ],
       sentries: [
-        { name: 'North Lancer', speed: 78, wpIndex: 0, x: 420, y: 460, angle: 0, waypoints: [{ x: 420, y: 460 }, { x: 1120, y: 460 }] },
-        { name: 'Split Warden', speed: 84, wpIndex: 1, x: 1440, y: 440, angle: 0, waypoints: [{ x: 1440, y: 440 }, { x: 2020, y: 440 }, { x: 2020, y: 980 }, { x: 1440, y: 980 }] },
-        { name: 'South Stalker', speed: 74, wpIndex: 0, x: 520, y: 1040, angle: 0, waypoints: [{ x: 520, y: 1040 }, { x: 1320, y: 1040 }] },
-        { name: 'Cross Sentinel', speed: 70, wpIndex: 0, x: 1020, y: 360, angle: 0, waypoints: [{ x: 1020, y: 360 }, { x: 1020, y: 1160 }] }
+        { name: 'North Lancer', speed: 122, wpIndex: 0, x: 420, y: 460, angle: 0, waypoints: [{ x: 420, y: 460 }, { x: 1120, y: 460 }] },
+        { name: 'Split Warden', speed: 132, wpIndex: 1, x: 1440, y: 440, angle: 0, waypoints: [{ x: 1440, y: 440 }, { x: 2020, y: 440 }, { x: 2020, y: 980 }, { x: 1440, y: 980 }] },
+        { name: 'South Stalker', speed: 118, wpIndex: 0, x: 520, y: 1040, angle: 0, waypoints: [{ x: 520, y: 1040 }, { x: 1320, y: 1040 }] },
+        { name: 'Cross Sentinel', speed: 112, wpIndex: 0, x: 1020, y: 360, angle: 0, waypoints: [{ x: 1020, y: 360 }, { x: 1020, y: 1160 }] }
       ]
     }
   };
@@ -1304,11 +1304,14 @@
     zoomValEl.textContent = `${cam.zoom.toFixed(1)}×`;
     focusValEl.textContent = `${Math.round(cam.focus)}%`;
 
-    // Drifting spore contamination wave (periodic visibility & gentle focus drift)
-    sporeIntensity = Math.max(0, Math.sin(time * 0.28 - 0.8) * 0.85 + 0.15);
+    // Drifting spore contamination wave (faster & denser in Level 2)
+    const sporeRate = currentLevel === 2 ? 0.62 : 0.28;
+    const sporeBias = currentLevel === 2 ? 0.34 : 0.15;
+    sporeIntensity = Math.max(0, Math.min(1, Math.sin(time * sporeRate - 0.8) * 0.85 + sporeBias));
+    const sporeSpeedMul = currentLevel === 2 ? 1.75 : 1;
     spores.forEach((sp) => {
-      sp.x += (sp.vx + Math.sin(time * 0.6 + sp.phase) * 10) * dt;
-      sp.y += (sp.vy + Math.cos(time * 0.5 + sp.phase) * 8) * dt;
+      sp.x += (sp.vx * sporeSpeedMul + Math.sin(time * 0.6 + sp.phase) * 10) * dt;
+      sp.y += (sp.vy * sporeSpeedMul + Math.cos(time * 0.5 + sp.phase) * 8) * dt;
       if (sp.x > WORLD_W + sp.r) sp.x = -sp.r;
       if (sp.y < -sp.r) sp.y = WORLD_H + sp.r;
       if (sp.y > WORLD_H + sp.r) sp.y = -sp.r;
