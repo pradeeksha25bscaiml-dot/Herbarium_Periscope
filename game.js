@@ -106,6 +106,50 @@
   ];
   const identifiedCorridors = new Set();
 
+  // Patrolling clockwork conservatory sentries along predefined waypoint paths
+  const SENTRIES = [
+    {
+      name: 'Archway Warden',
+      speed: 78,
+      wpIndex: 0,
+      x: 420,
+      y: 620,
+      angle: 0,
+      waypoints: [
+        { x: 420, y: 620 },
+        { x: 1020, y: 620 },
+        { x: 1020, y: 880 },
+        { x: 420, y: 880 }
+      ]
+    },
+    {
+      name: 'Orchid Sentinel',
+      speed: 92,
+      wpIndex: 1,
+      x: 1380,
+      y: 590,
+      angle: 0,
+      waypoints: [
+        { x: 1380, y: 590 },
+        { x: 1980, y: 590 },
+        { x: 1980, y: 920 },
+        { x: 1380, y: 920 }
+      ]
+    },
+    {
+      name: 'Terrace Automaton',
+      speed: 68,
+      wpIndex: 0,
+      x: 720,
+      y: 1120,
+      angle: 0,
+      waypoints: [
+        { x: 720, y: 1120 },
+        { x: 1680, y: 1120 }
+      ]
+    }
+  ];
+
   // Game state
   let started = false;
   let audioEnabled = true;
@@ -1185,6 +1229,23 @@
       if (m.y > WORLD_H) m.y -= WORLD_H;
     });
 
+    // Update patrolling sentries along predefined waypoint paths
+    SENTRIES.forEach((s) => {
+      const target = s.waypoints[s.wpIndex];
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 6) {
+        s.wpIndex = (s.wpIndex + 1) % s.waypoints.length;
+      } else {
+        const vx = (dx / dist) * s.speed;
+        const vy = (dy / dist) * s.speed;
+        s.x += vx * dt;
+        s.y += vy * dt;
+        s.angle = Math.atan2(vy, vx);
+      }
+    });
+
     // Butterfly flight
     butterfly.wing += dt * 16;
     butterfly.turnTimer -= dt;
@@ -1267,6 +1328,65 @@
         ctx.arc(sp.x, sp.y - 4, 24, 0, Math.PI * 2);
         ctx.fill();
       }
+    });
+
+    // Draw patrolling sentries & their subtle waypoint paths
+    SENTRIES.forEach((s) => {
+      // Predefined patrol path
+      ctx.save();
+      ctx.strokeStyle = 'rgba(230, 198, 119, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 10]);
+      ctx.beginPath();
+      s.waypoints.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      if (s.waypoints.length > 2) ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Sentry body & lantern vision cone
+      ctx.save();
+      ctx.translate(s.x, s.y + Math.sin(time * 4 + s.x * 0.02) * 3);
+
+      // Scanning light cone
+      ctx.save();
+      ctx.rotate(s.angle);
+      const coneGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 140);
+      coneGrad.addColorStop(0, 'rgba(255, 196, 102, 0.28)');
+      coneGrad.addColorStop(1, 'rgba(255, 196, 102, 0)');
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 140, -0.34, 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Brass clockwork automaton chassis
+      ctx.fillStyle = '#3b2e1e';
+      ctx.strokeStyle = '#e6c677';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing optic lens facing travel direction
+      const eyeX = Math.cos(s.angle) * 7;
+      const eyeY = Math.sin(s.angle) * 7;
+      ctx.fillStyle = '#ffb85c';
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff5d6';
+      ctx.beginPath();
+      ctx.arc(eyeX, eyeY, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
     });
 
     // Draw butterfly
