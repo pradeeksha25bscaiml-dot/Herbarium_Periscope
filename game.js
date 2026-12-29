@@ -232,6 +232,20 @@
     showToast(`Level ${lvl} Loaded`, lvl === 2 ? 'Split lanes, 3 targets & faster sentries!' : 'Simple corridors & slow sentries');
   }
 
+  // Conservatory puzzle elements: moving platforms, rotating mirrors & hidden switches
+  const MOVING_PLATFORMS = [
+    { x: 640, y: 690, baseX: 640, amp: 140, speed: 1.0, w: 120 },
+    { x: 1580, y: 950, baseX: 1580, amp: 170, speed: 1.25, w: 130 }
+  ];
+  const MIRRORS = [
+    { id: 'mirror-1', x: 960, y: 500, angle: Math.PI / 4 },
+    { id: 'mirror-2', x: 1460, y: 740, angle: -Math.PI / 4 }
+  ];
+  const SWITCHES = [
+    { id: 'sw-1', x: 480, y: 1120, active: false },
+    { id: 'sw-2', x: 1880, y: 660, active: false }
+  ];
+
   // Game state
   let started = false;
   let audioEnabled = true;
@@ -767,7 +781,19 @@
       showToast('Out of Focus', `Adjust Focus toward ${activeSpecimen.depth}% and Zoom in slightly`);
     } else {
       const hitCorridor = CORRIDORS.find((c) => c.safe && Math.hypot(c.x - cam.x, c.y - cam.y) < 110);
-      if (hitCorridor) {
+      const hitMirror = MIRRORS.find((m) => Math.hypot(m.x - cam.x, m.y - cam.y) < 75);
+      const hitSwitch = SWITCHES.find((sw) => Math.hypot(sw.x - cam.x, sw.y - cam.y) < 75);
+      if (hitMirror) {
+        hitMirror.angle += Math.PI / 4;
+        playShutterSound(false);
+        spawnBurst(hitMirror.x, hitMirror.y, '#e6c677', 10);
+        showToast('Mirror Rotated', 'Align golden sunbeams across the glasshouse');
+      } else if (hitSwitch) {
+        hitSwitch.active = !hitSwitch.active;
+        playShutterSound(hitSwitch.active);
+        spawnBurst(hitSwitch.x, hitSwitch.y, hitSwitch.active ? '#7be3ac' : '#c9a255', 14);
+        showToast(hitSwitch.active ? 'Hidden Switch Activated!' : 'Switch Reset', 'Conservatory mechanism toggled');
+      } else if (hitCorridor) {
         const isNewCor = !identifiedCorridors.has(hitCorridor.id);
         identifiedCorridors.add(hitCorridor.id);
         playShutterSound(isNewCor);
@@ -1657,6 +1683,64 @@
         ctx.arc(sp.x, sp.y - 4, 24, 0, Math.PI * 2);
         ctx.fill();
       }
+    });
+
+    // Draw moving glasshouse platforms
+    MOVING_PLATFORMS.forEach((mp) => {
+      mp.x = mp.baseX + Math.sin(time * mp.speed) * mp.amp;
+      ctx.save();
+      ctx.translate(mp.x, mp.y);
+      ctx.fillStyle = 'rgba(112, 78, 46, 0.85)';
+      ctx.strokeStyle = '#e6c677';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-mp.w / 2, -10, mp.w, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Draw rotating optical mirrors & sunbeam reflections
+    MIRRORS.forEach((m) => {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle);
+      // Reflected golden sunbeam
+      ctx.fillStyle = 'rgba(255, 232, 150, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(0, -140);
+      ctx.lineTo(14, -140);
+      ctx.lineTo(6, 0);
+      ctx.lineTo(-6, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Mirror glass & brass frame
+      ctx.fillStyle = 'rgba(205, 240, 255, 0.82)';
+      ctx.strokeStyle = '#e6c677';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-24, -6, 48, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Draw hidden brass switches
+    SWITCHES.forEach((sw) => {
+      ctx.save();
+      ctx.translate(sw.x, sw.y);
+      ctx.fillStyle = '#3b2e1e';
+      ctx.strokeStyle = sw.active ? '#7be3ac' : '#c9a255';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = sw.active ? '#7be3ac' : '#a88440';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
 
     // Draw patrolling sentries & their subtle waypoint paths
