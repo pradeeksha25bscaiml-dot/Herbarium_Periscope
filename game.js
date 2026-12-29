@@ -184,6 +184,7 @@
     hits: 0,
     invuln: 0,
     beamAngle: 0,
+    beamTrim: 0,
     beamOffset: 0,
     beamVel: 0
   };
@@ -1278,21 +1279,30 @@
     payload.y += (cam.y - payload.y) * Math.min(1, dt * 10);
     if (payload.invuln > 0) payload.invuln = Math.max(0, payload.invuln - dt);
 
+    // Active beam rotation controls ([ / ] to counter-tilt and balance the crystal)
+    if (started && journalDrawer.classList.contains('hidden')) {
+      if (keys.has('[')) payload.beamTrim = Math.max(-0.48, payload.beamTrim - 1.35 * dt);
+      else if (keys.has(']')) payload.beamTrim = Math.min(0.48, payload.beamTrim + 1.35 * dt);
+      else payload.beamTrim *= Math.exp(-3.2 * dt);
+    }
+
     // Tilting beam balance physics for the fragile crystal payload
-    const targetTilt = Math.max(-0.42, Math.min(0.42, (cam.targetX - cam.x) * 0.0028));
-    payload.beamAngle += (targetTilt - payload.beamAngle) * Math.min(1, dt * 7);
+    const inertiaTilt = Math.max(-0.36, Math.min(0.36, (cam.targetX - cam.x) * 0.0028));
+    const targetTilt = Math.max(-0.5, Math.min(0.5, inertiaTilt + payload.beamTrim));
+    payload.beamAngle += (targetTilt - payload.beamAngle) * Math.min(1, dt * 8);
     payload.beamVel += Math.sin(payload.beamAngle) * 260 * dt;
     payload.beamVel *= Math.exp(-3.4 * dt);
     payload.beamOffset += payload.beamVel * dt;
     if (Math.abs(payload.beamOffset) > 54 && started && journalDrawer.classList.contains('hidden')) {
       payload.beamOffset = 0;
       payload.beamVel = 0;
+      payload.beamTrim = 0;
       if (payload.invuln <= 0) {
         payload.hits += 1;
         payload.invuln = 1.4;
         dangerFlashAlpha = 0.35;
         playShutterSound(false);
-        showToast('Crystal Slipped!', 'Rotate gently to keep it balanced on the beam');
+        showToast('Crystal Slipped!', 'Use [ and ] to counter-tilt the beam');
       }
     }
 
