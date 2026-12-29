@@ -23,6 +23,7 @@
   const levelBtn = document.getElementById('levelBtn');
   const stabilityValEl = document.getElementById('stabilityVal');
   const sporeValEl = document.getElementById('sporeVal');
+  const scoreValEl = document.getElementById('scoreVal');
   const pauseBtn = document.getElementById('pauseBtn');
   const stateOverlay = document.getElementById('stateOverlay');
   const stateEmblem = document.getElementById('stateEmblem');
@@ -164,6 +165,11 @@
   let currentLevel = 1;
   let level1Complete = false;
   let gameState = 'playing'; // 'playing' | 'paused' | 'won' | 'lost'
+  let score = 0;
+  function addScore(pts) {
+    score += pts;
+    if (scoreValEl) scoreValEl.textContent = String(score);
+  }
   const MAX_HITS = 3;
 
   function showStateOverlay(mode, title, message, emblem) {
@@ -772,7 +778,8 @@
       playShutterSound(isNew);
       spawnBurst(activeSpecimen.x, activeSpecimen.y, isNew ? '#7be3ac' : '#e6c677', isNew ? 22 : 12);
       if (isNew) {
-        showToast(`Pressed: ${activeSpecimen.common}!`, `${activeSpecimen.latin} saved to Field Journal`);
+        addScore(150);
+        showToast(`Pressed: ${activeSpecimen.common}!`, `+150 pts · ${activeSpecimen.latin}`);
       } else {
         showToast(`Re-observed: ${activeSpecimen.common}`, 'Already preserved in your Field Journal');
       }
@@ -796,6 +803,7 @@
       } else if (hitCorridor) {
         const isNewCor = !identifiedCorridors.has(hitCorridor.id);
         identifiedCorridors.add(hitCorridor.id);
+        if (isNewCor) addScore(250);
         playShutterSound(isNewCor);
         if (!level1Complete && Math.abs(payload.beamOffset) < 42) {
           level1Complete = true;
