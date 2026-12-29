@@ -172,8 +172,18 @@
   };
 
   let flashAlpha = 0;
+  let dangerFlashAlpha = 0;
   let pressAnim = 0; // 0..1 pressed-flora glass plate clamp animation
   let lockProgress = 0;
+
+  // Crystal payload & collision state
+  const payload = {
+    x: WORLD_W / 2,
+    y: WORLD_H / 2,
+    r: 14,
+    hits: 0,
+    invuln: 0
+  };
   let activeSpecimen = null;
   let activeSharpness = 0;
   let activeLocked = false;
@@ -1260,6 +1270,55 @@
     if (butterfly.x < 160 || butterfly.x > WORLD_W - 160) butterfly.vx *= -1;
     if (butterfly.y < 160 || butterfly.y > WORLD_H - 160) butterfly.vy *= -1;
 
+    // Update crystal payload position (rides inside the periscope reticle)
+    payload.x += (cam.x - payload.x) * Math.min(1, dt * 10);
+    payload.y += (cam.y - payload.y) * Math.min(1, dt * 10);
+    if (payload.invuln > 0) payload.invuln = Math.max(0, payload.invuln - dt);
+
+    // Collision detection between crystal payload and dangerous obstacles
+    if (started && journalDrawer.classList.contains('hidden') && payload.invuln <= 0) {
+      let hazardName = null;
+
+      // 1) Check blocked/dangerous corridors
+      for (const cor of CORRIDORS) {
+        if (cor.safe) continue;
+        const inX = Math.abs(payload.x - cor.x) < 58 + payload.r * 0.5;
+        const inY = payload.y > cor.y - 98 && payload.y < cor.y + 170;
+        if (inX && inY) {
+          hazardName = cor.label;
+          break;
+        }
+      }
+
+      // 2) Check patrolling sentries & their active scanning cones
+      if (!hazardName) {
+        for (const s of SENTRIES) {
+          const dist = Math.hypot(payload.x - s.x, payload.y - s.y);
+          if (dist < 16 + payload.r) {
+            hazardName = s.name;
+            break;
+          }
+          if (dist < 140) {
+            const angToPayload = Math.atan2(payload.y - s.y, payload.x - s.x);
+            let diff = Math.abs(angToPayload - s.angle);
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+            if (diff < 0.34) {
+              hazardName = `${s.name} Beam`;
+              break;
+            }
+          }
+        }
+      }
+
+      if (hazardName) {
+        payload.hits += 1;
+        payload.invuln = 1.6;
+        dangerFlashAlpha = 0.42;
+        playShutterSound(false);
+        showToast('Crystal Collision!', `Avoided ${hazardName} · Hits: ${payload.hits}`);
+      }
+    }
+
     // Detect closest specimen to reticle
     let closest = null;
     let closestDist = 92;
@@ -1389,6 +1448,24 @@
       ctx.restore();
     });
 
+    // Draw crystal payload inside the world at reticle position
+    ctx.save();
+    ctx.translate(payload.x, payload.y + Math.sin(time * 3.5) * 2.5);
+    const shieldAlpha = payload.invuln > 0 ? 0.45 + 0.3 * Math.sin(time * 22) : 0.92;
+    ctx.globalAlpha = shieldAlpha;
+    ctx.fillStyle = payload.invuln > 0 ? '#f08a73' : '#9ee8ff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -payload.r);
+    ctx.lineTo(payload.r * 0.72, 0);
+    ctx.lineTo(0, payload.r);
+    ctx.lineTo(-payload.r * 0.72, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
     // Draw butterfly
     ctx.save();
     ctx.translate(butterfly.x, butterfly.y);
@@ -1424,6 +1501,13 @@
       ctx.fillStyle = `rgba(252, 248, 232, ${flashAlpha})`;
       ctx.fillRect(0, 0, w, h);
       flashAlpha *= Math.exp(-9 * dt);
+    }
+
+    // Danger collision flash
+    if (dangerFlashAlpha > 0.005) {
+      ctx.fillStyle = `rgba(217, 107, 82, ${dangerFlashAlpha})`;
+      ctx.fillRect(0, 0, w, h);
+      dangerFlashAlpha *= Math.exp(-6 * dt);
     }
 
     // Pressed-flora glass plate animation decay
