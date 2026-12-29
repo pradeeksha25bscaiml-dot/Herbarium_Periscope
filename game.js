@@ -150,6 +150,8 @@
     }
   ];
 
+  let level1Complete = false;
+
   // Game state
   let started = false;
   let audioEnabled = true;
@@ -670,10 +672,15 @@
         const isNewCor = !identifiedCorridors.has(hitCorridor.id);
         identifiedCorridors.add(hitCorridor.id);
         playShutterSound(isNewCor);
-        showToast(
-          isNewCor ? 'Safe Corridor Identified!' : 'Safe Corridor Verified',
-          `${hitCorridor.label} (${identifiedCorridors.size} / ${CORRIDORS.filter((c) => c.safe).length})`
-        );
+        if (!level1Complete && Math.abs(payload.beamOffset) < 42) {
+          level1Complete = true;
+          showToast('Level 1 Complete!', `Crystal delivered via ${hitCorridor.label}`);
+        } else {
+          showToast(
+            isNewCor ? 'Safe Corridor Identified!' : 'Safe Corridor Verified',
+            `${hitCorridor.label} (${identifiedCorridors.size} / ${CORRIDORS.filter((c) => c.safe).length})`
+          );
+        }
       } else {
         playShutterSound(false);
       }
@@ -1372,6 +1379,18 @@
         dangerFlashAlpha = 0.42;
         playShutterSound(false);
         showToast('Crystal Collision!', `Avoided ${hazardName} · Hits: ${payload.hits}`);
+      }
+    }
+
+    // Automatic check: crystal transported into an identified safe corridor
+    if (!level1Complete && started && Math.abs(payload.beamOffset) < 42) {
+      const delivered = CORRIDORS.find(
+        (c) => c.safe && identifiedCorridors.has(c.id) && Math.hypot(payload.x - c.x, payload.y - c.y) < 90
+      );
+      if (delivered) {
+        level1Complete = true;
+        playShutterSound(true);
+        showToast('Level 1 Complete!', `Crystal safely transported through ${delivered.label}`);
       }
     }
 
