@@ -20,6 +20,7 @@
   const focusSlider = document.getElementById('focusSlider');
   const focusValEl = document.getElementById('focusVal');
   const captureBtn = document.getElementById('captureBtn');
+  const levelBtn = document.getElementById('levelBtn');
   const lampBtn = document.getElementById('lampBtn');
   const audioBtn = document.getElementById('audioBtn');
   const journalBtn = document.getElementById('journalBtn');
@@ -150,7 +151,52 @@
     }
   ];
 
+  let currentLevel = 1;
   let level1Complete = false;
+
+  const LEVEL_CONFIGS = {
+    1: {
+      label: 'LEVEL 1 ↻',
+      corridors: [
+        { id: 'east-path', label: 'East Conservatory Walk', x: 640, y: 740, safe: true, depth: 50 },
+        { id: 'center-path', label: 'Central Archway', x: 1220, y: 720, safe: false, depth: 45 },
+        { id: 'west-path', label: 'West Orchid Passage', x: 1780, y: 740, safe: true, depth: 55 }
+      ],
+      sentries: [
+        { name: 'Archway Warden', speed: 44, wpIndex: 0, x: 420, y: 620, angle: 0, waypoints: [{ x: 420, y: 620 }, { x: 1020, y: 620 }, { x: 1020, y: 880 }, { x: 420, y: 880 }] },
+        { name: 'Orchid Sentinel', speed: 48, wpIndex: 1, x: 1380, y: 590, angle: 0, waypoints: [{ x: 1380, y: 590 }, { x: 1980, y: 590 }, { x: 1980, y: 920 }, { x: 1380, y: 920 }] },
+        { name: 'Terrace Automaton', speed: 38, wpIndex: 0, x: 720, y: 1120, angle: 0, waypoints: [{ x: 720, y: 1120 }, { x: 1680, y: 1120 }] }
+      ]
+    },
+    2: {
+      label: 'LEVEL 2 ↻',
+      corridors: [
+        { id: 'north-split', label: 'North Glass Split', x: 620, y: 460, safe: true, depth: 32 },
+        { id: 'mid-hazard', label: 'Briar Divider', x: 1200, y: 680, safe: false, depth: 50 },
+        { id: 'south-split', label: 'South Fern Split', x: 720, y: 1040, safe: true, depth: 66 },
+        { id: 'east-vault', label: 'East Orchid Vault', x: 1840, y: 540, safe: true, depth: 42 }
+      ],
+      sentries: [
+        { name: 'North Lancer', speed: 78, wpIndex: 0, x: 420, y: 460, angle: 0, waypoints: [{ x: 420, y: 460 }, { x: 1120, y: 460 }] },
+        { name: 'Split Warden', speed: 84, wpIndex: 1, x: 1440, y: 440, angle: 0, waypoints: [{ x: 1440, y: 440 }, { x: 2020, y: 440 }, { x: 2020, y: 980 }, { x: 1440, y: 980 }] },
+        { name: 'South Stalker', speed: 74, wpIndex: 0, x: 520, y: 1040, angle: 0, waypoints: [{ x: 520, y: 1040 }, { x: 1320, y: 1040 }] },
+        { name: 'Cross Sentinel', speed: 70, wpIndex: 0, x: 1020, y: 360, angle: 0, waypoints: [{ x: 1020, y: 360 }, { x: 1020, y: 1160 }] }
+      ]
+    }
+  };
+
+  function applyLevel(lvl) {
+    currentLevel = lvl;
+    const cfg = LEVEL_CONFIGS[lvl];
+    CORRIDORS.length = 0;
+    cfg.corridors.forEach((c) => CORRIDORS.push({ ...c }));
+    SENTRIES.length = 0;
+    cfg.sentries.forEach((s) => SENTRIES.push({ ...s, waypoints: s.waypoints.map((p) => ({ ...p })) }));
+    identifiedCorridors.clear();
+    level1Complete = false;
+    if (levelBtn) levelBtn.textContent = cfg.label;
+    showToast(`Level ${lvl} Loaded`, lvl === 2 ? 'Split lanes, 3 targets & faster sentries!' : 'Simple corridors & slow sentries');
+  }
 
   // Game state
   let started = false;
@@ -705,6 +751,12 @@
   });
 
   captureBtn.addEventListener('click', attemptCapture);
+
+  if (levelBtn) {
+    levelBtn.addEventListener('click', () => {
+      applyLevel(currentLevel === 1 ? 2 : 1);
+    });
+  }
 
   lampBtn.addEventListener('click', () => {
     lampIndex = (lampIndex + 1) % LAMPS.length;
