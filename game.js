@@ -21,6 +21,8 @@
   const focusValEl = document.getElementById('focusVal');
   const captureBtn = document.getElementById('captureBtn');
   const levelBtn = document.getElementById('levelBtn');
+  const stabilityValEl = document.getElementById('stabilityVal');
+  const sporeValEl = document.getElementById('sporeVal');
   const lampBtn = document.getElementById('lampBtn');
   const audioBtn = document.getElementById('audioBtn');
   const journalBtn = document.getElementById('journalBtn');
@@ -1303,6 +1305,26 @@
 
     zoomValEl.textContent = `${cam.zoom.toFixed(1)}×`;
     focusValEl.textContent = `${Math.round(cam.focus)}%`;
+
+    // Live HUD telemetry: crystal stability & contamination status
+    if (stabilityValEl) {
+      const slipCap = currentLevel === 2 ? 48 : 54;
+      const stability = Math.max(0, Math.round((1 - Math.abs(payload.beamOffset) / slipCap) * 100));
+      stabilityValEl.textContent = `${stability}%`;
+      stabilityValEl.style.color = stability > 65 ? '#7be3ac' : stability > 35 ? '#e6c677' : '#f08a73';
+    }
+    if (sporeValEl) {
+      if (sporeIntensity > 0.65) {
+        sporeValEl.textContent = 'Spore Alert';
+        sporeValEl.style.color = '#f08a73';
+      } else if (sporeIntensity > 0.35) {
+        sporeValEl.textContent = 'Haze';
+        sporeValEl.style.color = '#e6c677';
+      } else {
+        sporeValEl.textContent = 'Clear';
+        sporeValEl.style.color = '#7be3ac';
+      }
+    }
 
     // Drifting spore contamination wave (faster & denser in Level 2)
     const sporeRate = currentLevel === 2 ? 0.62 : 0.28;
